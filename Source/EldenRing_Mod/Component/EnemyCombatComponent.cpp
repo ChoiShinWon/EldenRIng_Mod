@@ -3,8 +3,13 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
-// 소우 캐릭터의 AnimInstance를 얻는 이 파일 전용 헬퍼
+// 코드로 만든 돌진 이동(루트 모션 소스)의 이름표, BeginDash에서 붙이고 EndDash에서 이 이름으로 찾아 제거한다.
+// 이름이 하나뿐이라 돌진 노티끼리 시간이 겹치면, 한쪽의 EndDash가 다른 돌진까지 지운다.
+static const FName DashSourceName(TEXT("Dash"));
+
+// 소유 캐릭터의 AnimInstance를 얻는 이 파일 전용 헬퍼
 // 캐싱하지 않는 이유: 공격 시작/몽타주 콜백에서만 불리고 매 프레임 호출이 아니라서.
 static UAnimInstance* GetOwnerAnim(const AActor* Owner)
 {
@@ -15,10 +20,15 @@ static UAnimInstance* GetOwnerAnim(const AActor* Owner)
 	return Mesh->GetAnimInstance();
 }
 
+static UCharacterMovementComponent* GetOwnerMovement(const AActor* Owner)
+{
+	const ACharacter* Char = Cast<ACharacter>(Owner);
+	if (!Char) return nullptr;
+	return Char->GetCharacterMovement();
+}
+
 UEnemyCombatComponent::UEnemyCombatComponent()
 {
-	PrimaryComponentTick.bCanEverTick = false;
-
 }
 
 // Group이 같은 후보들 중에서 가중치대로 랜덤으로 하나 고른다. (거리 판단은 BT가 이미 끝낸 상태)
@@ -40,7 +50,7 @@ const FEnemyAttackPattern* UEnemyCombatComponent::ChoosePattern(EEnemyAttackGrou
 
 	// 주사위: 0 ~ Total 사이의 한 점
 	float Roll = FMath::FRandRange(0.f, Total);
-	// 부동소수 오차로 루프에서 못 골랐을 때를 위한 안정장치 (마지막 후보를 대신 반환)
+	// 부동소수 오차로 루프에서 못 골랐을 때를 위한 안전장치 (마지막 후보를 대신 반환)
 	const FEnemyAttackPattern* Last = nullptr;
 
 	// [2차 순회] 앞에서부터 가중치를 빼 나가다가 0이하가 되는 첫 후보가 주사위가 떨어진 칸이다.
@@ -84,11 +94,12 @@ bool UEnemyCombatComponent::PlayPatternMontage(UAnimMontage* Montage, bool bHasF
 
 // 외부 (Enemy)가 부르는 진입점. BT가 넘긴 Group에 맞는 패턴을 골라 재생한다.
 // 반환값 true일 때만 Enemy가 상태를 Attacking으로 바꾼다
-bool UEnemyCombatComponent::StartAttack(EEnemyAttackGroup Group)
+bool UEnemyCombatComponent::StartAttack(EEnemyAttackGroup Group, AActor* Target)
 {
 	if (bPatternActive) return false;
 	const FEnemyAttackPattern* P = ChoosePattern(Group);
 	if (!P) return false;
+	DashTarget = Target;
 
 	// 후속 연결 여부
 	// FollowUpChance = 1.0이면 FRand() < 1.0 이 항상 참, 0이면 항상 거짓
@@ -129,6 +140,8 @@ void UEnemyCombatComponent::OnMontageEnded(UAnimMontage* Montage, bool bInterrup
 	if (!bPatternActive) return;
 	bPatternActive = false;
 	PendingFollowUp = nullptr;
+	DashTarget = nullptr;
+	EndDash();
 	OnPatternEnd.Broadcast();
 }
 
@@ -138,4 +151,75 @@ void UEnemyCombatComponent::CancelPattern()
 {
 	bPatternActive = false;
 	PendingFollowUp = nullptr;
+	DashTarget = nullptr;
+	EndDash();
 }
+
+void UEnemyCombatComponent::BeginDash(float Duration, float ForwardDistance)
+{
+	if (!bPatternActive || Duration <= 0) return;
+
+	AActor* OwnerActor = GetOwner();
+	if (!OwnerActor) return;
+	UCharacterMovementComponent* MovementComp = GetOwnerMovement(OwnerActor);
+	if (!MovementComp) return;
+
+	FVector DashDirection = FVector::ZeroVector;
+
+	float DashDistance = 0.f;
+
+	float DashSpeed = 0.f;
+
+	// 두 모드는 방향, 거리, 속도만 정하고, 적용 코드는 공통
+	if (ForwardDistance > 0.f)
+	{
+		DashDirection = OwnerActor->GetActorForwardVector();
+		DashDistance = ForwardDistance;
+		// 노티 시간 안에 도착하되, 가까워도 MinDashSpeed보다 느려지지 않게
+		DashSpeed = DashDistance / Duration;
+	}
+	else
+	{
+		AActor* Target = DashTarget.Get();
+		if (!Target) return;
+		FVector TargetLocation = Target->GetActorLocation();
+		FVector ToTarget = TargetLocation - OwnerActor->GetActorLocation();
+		ToTarget.Z = 0.f;
+
+		DashDirection = ToTarget.GetSafeNormal();
+		DashDistance = FMath::Max(ToTarget.Size() - DashStopDistance, 0.f);
+		DashSpeed = FMath::Max(DashDistance / Duration, MinDashSpeed);
+	}
+
+	if (DashDistance <= KINDA_SMALL_NUMBER) return;
+
+	OwnerActor->SetActorRotation(DashDirection.Rotation());
+
+	TSharedPtr<FRootMotionSource_ConstantForce> DashSource = MakeShared<FRootMotionSource_ConstantForce>();
+	// 이름표. EndDash가 이 이름으로 찾아서 지운다.
+	DashSource->InstanceName = DashSourceName;
+	// 기존 속도를 덮어쓴다. 돌진하는 동안은 AI 이동 속도 대신 이 값을 쓴다.
+	DashSource->AccumulateMode = ERootMotionAccumulateMode::Override;
+	// 어느 방향으로 얼마나 빠르게. 이름은 힘이지만 속도처럼 쓰인다.
+	DashSource->Force = DashDirection * DashSpeed;
+	// 몇 초 동안. 거리 + 속도라서, 끝나는 순간 정확히 그 거리를 간 상태이다.
+	DashSource->Duration = DashDistance / DashSpeed;
+
+	// 끝날 때 속도를 0으로 둠 (남은 속도로 미끄러지지 않게)
+	DashSource->FinishVelocityParams.Mode = ERootMotionFinishVelocityMode::SetVelocity;
+	DashSource->FinishVelocityParams.SetVelocity = FVector::ZeroVector;
+
+	MovementComp->ApplyRootMotionSource(DashSource);
+
+
+}
+
+void UEnemyCombatComponent::EndDash()
+{
+	AActor* OwnerActor = GetOwner();
+	UCharacterMovementComponent* MovementComp = GetOwnerMovement(OwnerActor);
+	if (!MovementComp) return;
+	MovementComp->RemoveRootMotionSource(DashSourceName);
+}
+
+

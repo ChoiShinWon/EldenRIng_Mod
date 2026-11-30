@@ -213,9 +213,9 @@ public:
 	virtual bool IsTargetable() const override;
 	virtual void ShowTargetMark(bool bShow) override;
 
-	void EnableRightAttackCollision();
+	void EnableRightAttackCollision(float DamageMultiplier);
 	void DisableRightAttackCollision();
-	void EnableLeftAttackCollision();
+	void EnableLeftAttackCollision(float DamageMultiplier);
 	void DisableLeftAttackCollision();
 
 private:

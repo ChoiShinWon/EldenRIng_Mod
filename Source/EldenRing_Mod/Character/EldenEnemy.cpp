@@ -131,7 +131,7 @@ void AEldenEnemy::PlayAttackMontage(EEnemyAttackGroup Group)
 	if (GetState() != EEnemyState::Idle) return;
 
 	if (!CombatComp) return;
-	if (!CombatComp->StartAttack(Group)) return;
+	if (!CombatComp->StartAttack(Group, CombatTarget)) return;
 
 	if (EnemyController)
 	{
@@ -141,16 +141,14 @@ void AEldenEnemy::PlayAttackMontage(EEnemyAttackGroup Group)
 	}
 
 	SetState(EEnemyState::Attacking);
-	// 공격 애니메이션이 재생되는 동안에는 이동을 못하게 설정
-	GetCharacterMovement()->SetMovementMode(EMovementMode::MOVE_None); // 공격 중에는 이동 불가능하게 설정
-	
+	GetCharacterMovement()->StopMovementImmediately();
+
 }
 
 void AEldenEnemy::OnAttackPatternEnd()
 {
 	if (GetState() != EEnemyState::Attacking) return;
 	SetState(EEnemyState::Idle);
-	GetCharacterMovement()->SetMovementMode(EMovementMode::MOVE_Walking);
 }
 
 
@@ -485,9 +483,9 @@ void AEldenEnemy::ShowTargetMark(bool bShow)
 	HPBarComp->SetLockedOn(bShow && !GetIsDead());
 }
 
-void AEldenEnemy::EnableRightAttackCollision()
+void AEldenEnemy::EnableRightAttackCollision(float DamageMultiplier)
 {
-	if (RightHandHitbox) RightHandHitbox->EnableHitbox();
+	if (RightHandHitbox) RightHandHitbox->EnableHitbox(DamageMultiplier);
 }
 
 void AEldenEnemy::DisableRightAttackCollision()
@@ -495,9 +493,9 @@ void AEldenEnemy::DisableRightAttackCollision()
 	if (RightHandHitbox) RightHandHitbox->DisableHitbox();
 }
 
-void AEldenEnemy::EnableLeftAttackCollision()
+void AEldenEnemy::EnableLeftAttackCollision(float DamageMultiplier)
 {
-	if (LeftHandHitbox) LeftHandHitbox->EnableHitbox();
+	if (LeftHandHitbox) LeftHandHitbox->EnableHitbox(DamageMultiplier);
 }
 
 void AEldenEnemy::DisableLeftAttackCollision()
