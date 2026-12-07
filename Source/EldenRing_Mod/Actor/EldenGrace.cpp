@@ -74,6 +74,7 @@ void AEldenGrace::Interact(AEldenCharacter* Player)
 {
 	if (!Player) return;
 
+	if (Player->GetState() != ECharacterState::Idle) return;
 	Player->GraceRestComponent->EnterRest();
 
 	PendingPlayer = Player;
