@@ -220,12 +220,6 @@ public:
 	void SetInvincible(bool bState);
 
 
-#if WITH_EDITOR
-	void DebugLevelUpVigor();
-	void DebugLevelUpEndurance();
-	void DebugLevelUpStrength();
-#endif
-
 	void SetDrinkingVisuals(bool bDrinking);
 
 

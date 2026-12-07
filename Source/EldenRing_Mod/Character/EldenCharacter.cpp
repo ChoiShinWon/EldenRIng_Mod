@@ -246,12 +246,6 @@ void AEldenCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 			EnhancedInputComponent->BindAction(SwitchShieldAction, ETriggerEvent::Started, EquipmentComponent, &UEldenEquipmentComponent::SwitchShield);
 
 		}
-
-#if WITH_EDITOR
-		PlayerInputComponent->BindKey(EKeys::One, IE_Pressed, this, &AEldenCharacter::DebugLevelUpVigor);
-		PlayerInputComponent->BindKey(EKeys::Two, IE_Pressed, this, &AEldenCharacter::DebugLevelUpEndurance);
-		PlayerInputComponent->BindKey(EKeys::Three, IE_Pressed, this, &AEldenCharacter::DebugLevelUpStrength);
-#endif
 	}
 
 }
@@ -447,27 +441,6 @@ void AEldenCharacter::SetInvincible(bool bState)
 {
 	CombatComponent->bIsInvincible = bState;
 }
-
-
-#if WITH_EDITOR
-void AEldenCharacter::DebugLevelUpVigor()
-{
-	StatComponent->LevelUpStat(EEldenStatType::Vigor);
-	GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Red, TEXT("생명력 증가!"));
-}
-
-void AEldenCharacter::DebugLevelUpEndurance()
-{
-	StatComponent->LevelUpStat(EEldenStatType::Endurance);
-	GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Red, TEXT("지구력 증가!"));
-}
-
-void AEldenCharacter::DebugLevelUpStrength()
-{
-	StatComponent->LevelUpStat(EEldenStatType::Strength);
-	GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Red, TEXT("공격력 증가!"));
-}
-#endif
 
 /*=============================================================================
  * 포션 로직 구현부

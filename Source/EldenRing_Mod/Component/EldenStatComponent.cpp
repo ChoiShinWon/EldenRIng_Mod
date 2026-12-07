@@ -70,7 +70,6 @@ void UEldenStatComponent::CaptureTo(FEldenSavedStats& Out) const
 	Out.Endurance = Endurance;
 	Out.Strength = Strength;
 	Out.CurrentRunes = CurrentRunes;
-	Out.RequiredRunes = RequiredRunes;
 }
 
 void UEldenStatComponent::ApplyFrom(const FEldenSavedStats& In)
@@ -81,7 +80,6 @@ void UEldenStatComponent::ApplyFrom(const FEldenSavedStats& In)
 	Endurance = In.Endurance;
 	Strength = In.Strength;
 	CurrentRunes = In.CurrentRunes;
-	RequiredRunes = In.RequiredRunes;
 
 	// Max 값 재계산
 	RecalculateDerivedStats();
@@ -127,38 +125,36 @@ void UEldenStatComponent::ApplyDamage(float DamageAmount)
 	}
 }
 
-bool UEldenStatComponent::LevelUpStat(EEldenStatType StatToLevelUp)
+
+int32 UEldenStatComponent::GetLevelUpCost(int32 PointCount) const
 {
-	if (CurrentRunes < RequiredRunes)
+	int32 Total = 0;
+	for (int32 i = 0; i < PointCount; ++i)
 	{
-		return false;
+		const int32 PointLevel = Level + i;
+		Total += RunesPerLevel * PointLevel;
 	}
+	return Total;
+}
 
-	CurrentRunes -= RequiredRunes;
+bool UEldenStatComponent::ApplyLevelUp(int32 NewVigor, int32 NewMind, int32 NewEndurance, int32 NewStrength)
+{
+	const int32 Points = (NewVigor - Vigor) + (NewMind - Mind) + (NewEndurance - Endurance) + (NewStrength - Strength);
+	const int32 Cost = GetLevelUpCost(Points);
+
+	if (Points <= 0 || CurrentRunes < Cost) return false;
+
+	CurrentRunes -= Cost;
+
+	Vigor = NewVigor;
+	Mind = NewMind;
+	Endurance = NewEndurance;
+	Strength = NewStrength;
+
+	Level += Points;
+
 	OnRunesChanged.Broadcast(CurrentRunes);
-	Level += 1;
-	RequiredRunes += 500;
-
-	switch (StatToLevelUp)
-	{
-	case EEldenStatType::Vigor:
-		Vigor += 1;
-		break;
-
-	case EEldenStatType::Mind:
-		Mind += 1;
-		break;
-	case EEldenStatType::Endurance:
-		Endurance += 1;
-		break;
-
-	case EEldenStatType::Strength:
-		Strength += 1;
-		break;
-	}
-
 	RecalculateDerivedStats();
-
 	return true;
 }
 

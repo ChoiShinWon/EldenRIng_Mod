@@ -30,11 +30,6 @@ struct FEldenSavedStats
 
 	UPROPERTY()
 	int32 CurrentRunes = 0;
-
-	// 다음 레벨업에 필요한 룬. 레벨에서 재계산하지 않고 누적 상태값 그대로 저장
-	UPROPERTY()
-	int32 RequiredRunes = 500;
-
 };
 
 USTRUCT()
