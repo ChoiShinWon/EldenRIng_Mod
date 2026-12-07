@@ -145,6 +145,11 @@ void AEldenCharacter::BeginPlay()
 
 }
 
+bool AEldenCharacter::CanJumpInternal_Implementation() const
+{
+	return GetState() == ECharacterState::Idle && Super::CanJumpInternal_Implementation();
+}
+
 
 void AEldenCharacter::Tick(float DeltaTime)
 {
@@ -295,7 +300,7 @@ void AEldenCharacter::Move(const FInputActionValue& Value)
 
 void AEldenCharacter::Look(const FInputActionValue& Value)
 {
-	if (GetState() != ECharacterState::Idle) return;
+	if (GetState() == ECharacterState::Interacting) return;
 
 	FVector2D LookAxisVector = Value.Get<FVector2D>();
 

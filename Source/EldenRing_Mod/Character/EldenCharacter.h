@@ -41,12 +41,10 @@ class ELDENRING_MOD_API AEldenCharacter : public ACharacter
 {
 	GENERATED_BODY()
 
-	
-
 protected:
 	virtual void BeginPlay() override;
 
-
+	virtual bool CanJumpInternal_Implementation() const override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "State")
 	ECharacterState CharacterState = ECharacterState::Idle;
