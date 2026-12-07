@@ -167,11 +167,12 @@ void UEldenCombatComponent::ExecuteAttack()
     {
         if (PlayerCharacter->GetState() == ECharacterState::Idle)
         {
+			const float MontageLen = CachedAnimInstance->Montage_Play(ComboMontages[0], 1.0f);
+			if (MontageLen <= 0) return;
             PlayerCharacter->SetState(ECharacterState::Attacking);
             ComboCount = 1;
             bComboQueued = false;
 
-            CachedAnimInstance->Montage_Play(ComboMontages[0], 1.0f);
             FOnMontageEnded EndDelegate;
             EndDelegate.BindUObject(this, &UEldenCombatComponent::OnAttackMontageEnded);
             CachedAnimInstance->Montage_SetEndDelegate(EndDelegate, ComboMontages[0]);
