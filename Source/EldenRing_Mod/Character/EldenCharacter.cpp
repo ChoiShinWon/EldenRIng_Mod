@@ -339,6 +339,11 @@ void AEldenCharacter::Revive(const FTransform& SpawnTransform)
 
 void AEldenCharacter::OnHitReactMontageEnded(UAnimMontage* Montage, bool bInterrupted)
 {
+	UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
+	if (AnimInstance && AnimInstance->Montage_IsPlaying(Montage))
+	{
+		return;
+	}
 	if (GetState() == ECharacterState::Damaged)
 	{
 		SetState(ECharacterState::Idle);
@@ -393,7 +398,6 @@ float AEldenCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Damage
 	{
 		StatComponent->ApplyDamage(FinalDamage);
 		float LeftHealth = StatComponent->GetCurrentHealth();
-		UE_LOG(LogTemp, Warning, TEXT("데미지 적용됨! 남은 체력 : %f"), LeftHealth);
 
 		if (LeftHealth <= 0.0f)
 		{
@@ -401,27 +405,23 @@ float AEldenCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Damage
 		}
 		else if (FinalDamage > 0.0f)
 		{
-			SetState(ECharacterState::Damaged);
 			UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
-			if (AnimInstance)
+
+			const float PlayResult = AnimInstance ? AnimInstance->Montage_Play(HitReactMontage) : 0.f;
+		
+			if (PlayResult > 0)
 			{
-				if (HitReactMontage)
-				{
-					AnimInstance->Montage_Play(HitReactMontage);
+				CombatComponent->EndBlock();
 
-					FOnMontageEnded HitEndDelegate;
-					HitEndDelegate.BindUObject(this, &AEldenCharacter::OnHitReactMontageEnded);
-					AnimInstance->Montage_SetEndDelegate(HitEndDelegate, HitReactMontage);
-				}
-				else
-				{
-					AnimInstance->StopAllMontages(0.1f);
-				}
+				SetState(ECharacterState::Damaged);
 
+				FOnMontageEnded HitEndDelegate;
+				HitEndDelegate.BindUObject(this, &AEldenCharacter::OnHitReactMontageEnded);
+				AnimInstance->Montage_SetEndDelegate(HitEndDelegate, HitReactMontage);
 			}
+			
 		}
 	}
-
 	return FinalDamage;
 }
 
