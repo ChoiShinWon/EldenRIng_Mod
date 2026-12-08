@@ -117,15 +117,6 @@ void AEldenCharacter::BeginPlay()
 		}
 	}
 
-
-	// 초기 룬 테스트 세팅
-	if (StatComponent)
-	{
-		// 초기 룬 테스트 세팅
-		StatComponent->CurrentRunes = 10000;
-	}
-
-
 	AEldenPlayerController* PC = GetEldenController();
 	if (PC)
 	{
