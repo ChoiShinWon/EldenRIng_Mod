@@ -36,9 +36,8 @@ void UBTService_CheckDistance::TickNode(UBehaviorTreeComponent& OwnerComp, uint8
 
 			BlackBoardComp->SetValueAsBool(AEnemyAIController::BBKey_InMidRange, bIsMidRange);
 			// 둘의 거리가 최대 어그로 수치보다 멀어진다면
-			if (Distance > MaxAggroDistance)
+			if (Distance > MaxAggroDistance && IsValid(Enemy) && Enemy->GetState() == EEnemyState::Idle)
 			{
-				if (!Enemy) return;
 				// 어그로 취소
 				Enemy->ResetAggro();
 		
