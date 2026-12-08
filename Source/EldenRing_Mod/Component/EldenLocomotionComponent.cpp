@@ -20,14 +20,9 @@ void UEldenLocomotionComponent::BeginPlay()
 	if (!OwnerCharacter) return;
 	CachedStatComp = OwnerCharacter->StatComponent;
 	CMC = OwnerCharacter->GetCharacterMovement();
-
+	UpdateMovementState();
 }
 
-
-void UEldenLocomotionComponent::UpdateTickState()
-{
-	SetComponentTickEnabled(bIsSprinting || bIsLunging);
-}
 
 void UEldenLocomotionComponent::Dodge()
 {
@@ -124,6 +119,24 @@ void UEldenLocomotionComponent::OnRollMontageEnded(UAnimMontage* Montage, bool b
 	}
 }
 
+void UEldenLocomotionComponent::UpdateMovementState()
+{
+	SetComponentTickEnabled(bIsSprinting || bIsLunging);
+
+	if (bIsLunging)
+	{
+		CMC->MaxWalkSpeed = CurrentLungeSpeed;
+	}
+	else if (bIsSprinting)
+	{
+		CMC->MaxWalkSpeed = SprintSpeed;
+	}
+	else
+	{
+		CMC->MaxWalkSpeed = WalkSpeed;
+	}
+}
+
 void UEldenLocomotionComponent::StartSprint()
 {
 	if (!OwnerCharacter) return;
@@ -132,9 +145,8 @@ void UEldenLocomotionComponent::StartSprint()
 	if (CachedStatComp->GetCurrentStamina() > 0.0f)
 	{
 		bIsSprinting = true;
-		CMC->MaxWalkSpeed = 800.0f;
 	}
-	UpdateTickState();
+	UpdateMovementState();
 }
 
 void UEldenLocomotionComponent::StopSprint()
@@ -142,20 +154,16 @@ void UEldenLocomotionComponent::StopSprint()
 	if (!OwnerCharacter || !bIsSprinting) return;
 
 	bIsSprinting = false;
-	CMC->MaxWalkSpeed = 500.0f;
-	UpdateTickState();
+	UpdateMovementState();
 }
 
 void UEldenLocomotionComponent::StartAttackLunge(float Speed)
 {
 	if (!OwnerCharacter) return;
 	bIsLunging = true;
+	CurrentLungeSpeed = Speed;
 
-	// 돌진이 끝난 뒤, 원래 걷기 속도로 복원해야 하므로 속도를 덮어쓰기 전에 기존 값을 저장해야 함
-	SavedWalkSpeedBeforeLunge = CMC->MaxWalkSpeed;
-	// 저장한 후에 스피드 값 갱신
-	CMC->MaxWalkSpeed = Speed;
-	UpdateTickState();
+	UpdateMovementState();
 }
 
 void UEldenLocomotionComponent::StopAttackLunge()
@@ -163,10 +171,7 @@ void UEldenLocomotionComponent::StopAttackLunge()
 	if (!OwnerCharacter) return;
 
 	bIsLunging = false;
-
-	// 몽타주 재생 시 돌진이 끝난 뒤 원래 걷기 속도로 복구
-	CMC->MaxWalkSpeed = SavedWalkSpeedBeforeLunge;
-	UpdateTickState();
+	UpdateMovementState();
 }
 
 void UEldenLocomotionComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
