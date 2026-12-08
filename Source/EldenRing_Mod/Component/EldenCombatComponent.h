@@ -95,6 +95,7 @@ private:
 	// 여기서 이 공격을 막을 수 있냐 질의
 	bool TryDeflect(const FVector& HitLocation, AEldenEnemy* Attacker);
 
+	bool PlayAttackMontage(UAnimMontage* Montage);
 
 	// 소유주인 캐릭터의 애니메이션 인스턴스를 캐싱하기 위한 변수
 	UPROPERTY()

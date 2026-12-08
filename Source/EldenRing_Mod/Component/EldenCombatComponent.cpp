@@ -167,15 +167,10 @@ void UEldenCombatComponent::ExecuteAttack()
     {
         if (PlayerCharacter->GetState() == ECharacterState::Idle)
         {
-			const float MontageLen = CachedAnimInstance->Montage_Play(ComboMontages[0], 1.0f);
-			if (MontageLen <= 0) return;
+			if (!PlayAttackMontage(ComboMontages[0])) return;
             PlayerCharacter->SetState(ECharacterState::Attacking);
             ComboCount = 1;
             bComboQueued = false;
-
-            FOnMontageEnded EndDelegate;
-            EndDelegate.BindUObject(this, &UEldenCombatComponent::OnAttackMontageEnded);
-            CachedAnimInstance->Montage_SetEndDelegate(EndDelegate, ComboMontages[0]);
         }
         else if (PlayerCharacter->GetState() == ECharacterState::Attacking)
         {
@@ -202,16 +197,11 @@ void UEldenCombatComponent::CheckComboQueue()
     {
         if (bComboQueued)
         {
-            ComboCount++;
             bComboQueued = false;
-            if (ComboCount <= ComboMontages.Num())
-            {
-                CachedAnimInstance->Montage_Play(ComboMontages[ComboCount - 1]);
-                FOnMontageEnded EndDelegate;
-                EndDelegate.BindUObject(this, &UEldenCombatComponent::OnAttackMontageEnded);
-                CachedAnimInstance->Montage_SetEndDelegate(EndDelegate, ComboMontages[ComboCount - 1]);
-            }
-
+			if (ComboCount < ComboMontages.Num() && PlayAttackMontage(ComboMontages[ComboCount]))
+			{
+				ComboCount++;
+			}
            
         }
     }
@@ -422,6 +412,26 @@ bool UEldenCombatComponent::TryDeflect(const FVector& HitLocation, AEldenEnemy* 
 	UGameplayStatics::SetGlobalTimeDilation(GetWorld(), 0.1f);
 	GetWorld()->GetTimerManager().SetTimer(HitStopTimerHandle, this,
 	    &UEldenCombatComponent::ResetTimeDilation, 0.01f, false);
+
+	return true;
+}
+
+bool UEldenCombatComponent::PlayAttackMontage(UAnimMontage* Montage)
+{
+	AEldenWeapon* Weapon = PlayerCharacter->EquipmentComponent->GetEquippedWeapon();
+	if (!Weapon) return false;
+
+	const float WeaponStaminaCost = Weapon->GetAttackStaminaCost();
+	if (PlayerCharacter->StatComponent->GetCurrentStamina() < WeaponStaminaCost) return false;
+
+	float MontageLen = CachedAnimInstance->Montage_Play(Montage);
+	if (MontageLen <= 0) return false;
+
+	PlayerCharacter->StatComponent->ConsumeStamina(WeaponStaminaCost);
+
+	FOnMontageEnded EndDelegate;
+	EndDelegate.BindUObject(this, &UEldenCombatComponent::OnAttackMontageEnded);
+	CachedAnimInstance->Montage_SetEndDelegate(EndDelegate, Montage);
 
 	return true;
 }
