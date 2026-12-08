@@ -21,7 +21,7 @@
 AEldenEnemy::AEldenEnemy()
 {
 	PrimaryActorTick.bCanEverTick = false;
-
+	APawn::AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 	// 시야 컴포넌트	생성 및 설정
 	PawnSensingComp = CreateDefaultSubobject<UPawnSensingComponent>(TEXT("PawnSensingComp"));
 	PawnSensingComp->SightRadius = 1500.0f; // 시야 반경 설정
