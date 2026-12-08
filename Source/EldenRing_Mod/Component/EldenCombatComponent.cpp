@@ -167,14 +167,10 @@ void UEldenCombatComponent::ExecuteAttack()
     {
         if (PlayerCharacter->GetState() == ECharacterState::Idle)
         {
+			if (!PlayAttackMontage(ComboMontages[0])) return;
             PlayerCharacter->SetState(ECharacterState::Attacking);
             ComboCount = 1;
             bComboQueued = false;
-
-            CachedAnimInstance->Montage_Play(ComboMontages[0], 1.0f);
-            FOnMontageEnded EndDelegate;
-            EndDelegate.BindUObject(this, &UEldenCombatComponent::OnAttackMontageEnded);
-            CachedAnimInstance->Montage_SetEndDelegate(EndDelegate, ComboMontages[0]);
         }
         else if (PlayerCharacter->GetState() == ECharacterState::Attacking)
         {
@@ -201,16 +197,11 @@ void UEldenCombatComponent::CheckComboQueue()
     {
         if (bComboQueued)
         {
-            ComboCount++;
             bComboQueued = false;
-            if (ComboCount <= ComboMontages.Num())
-            {
-                CachedAnimInstance->Montage_Play(ComboMontages[ComboCount - 1]);
-                FOnMontageEnded EndDelegate;
-                EndDelegate.BindUObject(this, &UEldenCombatComponent::OnAttackMontageEnded);
-                CachedAnimInstance->Montage_SetEndDelegate(EndDelegate, ComboMontages[ComboCount - 1]);
-            }
-
+			if (ComboCount < ComboMontages.Num() && PlayAttackMontage(ComboMontages[ComboCount]))
+			{
+				ComboCount++;
+			}
            
         }
     }
@@ -270,28 +261,18 @@ void UEldenCombatComponent::ExecuteParry()
 	// 패리도 방패로 받아치는 액션이므로 동일한 이유로 두손 무기일 땐 비활성화
 	if (PlayerCharacter->EquipmentComponent->GetEquippedWeapon()->GetWeaponStance() == EWeaponStance::TwoHanded) return;
 
-	// 죽었거나 구르거나 가드중이라면 패리 실행 불가
-    if (PlayerCharacter->GetState() == ECharacterState::Dead ||
-        PlayerCharacter->GetState() == ECharacterState::Rolling ||
-        PlayerCharacter->GetState() == ECharacterState::Blocking ||
-		PlayerCharacter->GetState() == ECharacterState::Parrying)
-    {
-         return;
-    }
+	if (PlayerCharacter->GetState() != ECharacterState::Idle) return;
+
+	float MontageLen = CachedAnimInstance->Montage_Play(ParryMontage, 1.0f);
+	if (MontageLen <= 0) return;
 
 	// 조건 통과하면 패리 상태로 Set
     PlayerCharacter->SetState(ECharacterState::Parrying);
        
-
-	// 패리 몽타주
-    if (ParryMontage)
-    {
-        CachedAnimInstance->Montage_Play(ParryMontage, 1.0f);
-            
-        FOnMontageEnded ParryEndDelegate;
-        ParryEndDelegate.BindUObject(this, &UEldenCombatComponent::OnParryMontageEnded);
-        CachedAnimInstance->Montage_SetEndDelegate(ParryEndDelegate, ParryMontage);
-    }
+	
+    FOnMontageEnded ParryEndDelegate;
+    ParryEndDelegate.BindUObject(this, &UEldenCombatComponent::OnParryMontageEnded);
+    CachedAnimInstance->Montage_SetEndDelegate(ParryEndDelegate, ParryMontage);
    
 }
 
@@ -301,29 +282,23 @@ void UEldenCombatComponent::ExecuteWeaponSkill()
 	if (PlayerCharacter->EquipmentComponent->GetEquippedWeapon() == nullptr) return;
 	if (PlayerCharacter->EquipmentComponent->GetEquippedShield() && !PlayerCharacter->EquipmentComponent->GetEquippedShield()->IsHidden()) return;
 
-	// 죽었거나 구르거나 가드중이라면 스킬 실행 불가
-	if (PlayerCharacter->GetState() == ECharacterState::Dead ||
-		PlayerCharacter->GetState() == ECharacterState::Rolling ||
-		PlayerCharacter->GetState() == ECharacterState::Blocking ||
-		PlayerCharacter->GetState() == ECharacterState::UsingSkill)
-	{
-		return;
-	}
+	if (PlayerCharacter->GetState() != ECharacterState::Idle) return;
 	AEldenWeapon* Weapon = PlayerCharacter->EquipmentComponent->GetEquippedWeapon();
 
 	const float ManaCost = Weapon->GetSkillManaCost();
 	if (!PlayerCharacter->StatComponent->HasEnoughMana(ManaCost)) return;
-	PlayerCharacter->StatComponent->ConsumeMana(ManaCost);
 
+	float MontageLen = CachedAnimInstance->Montage_Play(Weapon->GetSkillMontage());
+	if (MontageLen <= 0) return;
+
+	PlayerCharacter->StatComponent->ConsumeMana(ManaCost);
 	PlayerCharacter->SetState(ECharacterState::UsingSkill);
 
-	if (Weapon->GetSkillMontage())
-	{
-		CachedAnimInstance->Montage_Play(Weapon->GetSkillMontage());
-		FOnMontageEnded SkillEndDelegate;
-		SkillEndDelegate.BindUObject(this, &UEldenCombatComponent::OnSkillMontageEnded);
-		CachedAnimInstance->Montage_SetEndDelegate(SkillEndDelegate, Weapon->GetSkillMontage());
-	}
+
+	FOnMontageEnded SkillEndDelegate;
+	SkillEndDelegate.BindUObject(this, &UEldenCombatComponent::OnSkillMontageEnded);
+	CachedAnimInstance->Montage_SetEndDelegate(SkillEndDelegate, Weapon->GetSkillMontage());
+
 }
 
 
@@ -437,6 +412,26 @@ bool UEldenCombatComponent::TryDeflect(const FVector& HitLocation, AEldenEnemy* 
 	UGameplayStatics::SetGlobalTimeDilation(GetWorld(), 0.1f);
 	GetWorld()->GetTimerManager().SetTimer(HitStopTimerHandle, this,
 	    &UEldenCombatComponent::ResetTimeDilation, 0.01f, false);
+
+	return true;
+}
+
+bool UEldenCombatComponent::PlayAttackMontage(UAnimMontage* Montage)
+{
+	AEldenWeapon* Weapon = PlayerCharacter->EquipmentComponent->GetEquippedWeapon();
+	if (!Weapon) return false;
+
+	const float WeaponStaminaCost = Weapon->GetAttackStaminaCost();
+	if (PlayerCharacter->StatComponent->GetCurrentStamina() < WeaponStaminaCost) return false;
+
+	float MontageLen = CachedAnimInstance->Montage_Play(Montage);
+	if (MontageLen <= 0) return false;
+
+	PlayerCharacter->StatComponent->ConsumeStamina(WeaponStaminaCost);
+
+	FOnMontageEnded EndDelegate;
+	EndDelegate.BindUObject(this, &UEldenCombatComponent::OnAttackMontageEnded);
+	CachedAnimInstance->Montage_SetEndDelegate(EndDelegate, Montage);
 
 	return true;
 }

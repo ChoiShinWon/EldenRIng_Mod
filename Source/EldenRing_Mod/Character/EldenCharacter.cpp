@@ -117,15 +117,6 @@ void AEldenCharacter::BeginPlay()
 		}
 	}
 
-
-	// 초기 룬 테스트 세팅
-	if (StatComponent)
-	{
-		// 초기 룬 테스트 세팅
-		StatComponent->CurrentRunes = 10000;
-	}
-
-
 	AEldenPlayerController* PC = GetEldenController();
 	if (PC)
 	{
@@ -143,6 +134,11 @@ void AEldenCharacter::BeginPlay()
 	MeshDefaultProfile = GetMesh()->GetCollisionProfileName();
 	MeshDefaultRelScale = GetMesh()->GetRelativeScale3D();
 
+}
+
+bool AEldenCharacter::CanJumpInternal_Implementation() const
+{
+	return GetState() == ECharacterState::Idle && Super::CanJumpInternal_Implementation();
 }
 
 
@@ -241,12 +237,6 @@ void AEldenCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 			EnhancedInputComponent->BindAction(SwitchShieldAction, ETriggerEvent::Started, EquipmentComponent, &UEldenEquipmentComponent::SwitchShield);
 
 		}
-
-#if WITH_EDITOR
-		PlayerInputComponent->BindKey(EKeys::One, IE_Pressed, this, &AEldenCharacter::DebugLevelUpVigor);
-		PlayerInputComponent->BindKey(EKeys::Two, IE_Pressed, this, &AEldenCharacter::DebugLevelUpEndurance);
-		PlayerInputComponent->BindKey(EKeys::Three, IE_Pressed, this, &AEldenCharacter::DebugLevelUpStrength);
-#endif
 	}
 
 }
@@ -295,7 +285,7 @@ void AEldenCharacter::Move(const FInputActionValue& Value)
 
 void AEldenCharacter::Look(const FInputActionValue& Value)
 {
-	if (GetState() != ECharacterState::Idle) return;
+	if (GetState() == ECharacterState::Interacting) return;
 
 	FVector2D LookAxisVector = Value.Get<FVector2D>();
 
@@ -339,6 +329,11 @@ void AEldenCharacter::Revive(const FTransform& SpawnTransform)
 
 void AEldenCharacter::OnHitReactMontageEnded(UAnimMontage* Montage, bool bInterrupted)
 {
+	UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
+	if (AnimInstance && AnimInstance->Montage_IsPlaying(Montage))
+	{
+		return;
+	}
 	if (GetState() == ECharacterState::Damaged)
 	{
 		SetState(ECharacterState::Idle);
@@ -393,7 +388,6 @@ float AEldenCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Damage
 	{
 		StatComponent->ApplyDamage(FinalDamage);
 		float LeftHealth = StatComponent->GetCurrentHealth();
-		UE_LOG(LogTemp, Warning, TEXT("데미지 적용됨! 남은 체력 : %f"), LeftHealth);
 
 		if (LeftHealth <= 0.0f)
 		{
@@ -401,27 +395,23 @@ float AEldenCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Damage
 		}
 		else if (FinalDamage > 0.0f)
 		{
-			SetState(ECharacterState::Damaged);
 			UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
-			if (AnimInstance)
+
+			const float PlayResult = AnimInstance ? AnimInstance->Montage_Play(HitReactMontage) : 0.f;
+		
+			if (PlayResult > 0)
 			{
-				if (HitReactMontage)
-				{
-					AnimInstance->Montage_Play(HitReactMontage);
+				CombatComponent->EndBlock();
 
-					FOnMontageEnded HitEndDelegate;
-					HitEndDelegate.BindUObject(this, &AEldenCharacter::OnHitReactMontageEnded);
-					AnimInstance->Montage_SetEndDelegate(HitEndDelegate, HitReactMontage);
-				}
-				else
-				{
-					AnimInstance->StopAllMontages(0.1f);
-				}
+				SetState(ECharacterState::Damaged);
 
+				FOnMontageEnded HitEndDelegate;
+				HitEndDelegate.BindUObject(this, &AEldenCharacter::OnHitReactMontageEnded);
+				AnimInstance->Montage_SetEndDelegate(HitEndDelegate, HitReactMontage);
 			}
+			
 		}
 	}
-
 	return FinalDamage;
 }
 
@@ -442,27 +432,6 @@ void AEldenCharacter::SetInvincible(bool bState)
 {
 	CombatComponent->bIsInvincible = bState;
 }
-
-
-#if WITH_EDITOR
-void AEldenCharacter::DebugLevelUpVigor()
-{
-	StatComponent->LevelUpStat(EEldenStatType::Vigor);
-	GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Red, TEXT("생명력 증가!"));
-}
-
-void AEldenCharacter::DebugLevelUpEndurance()
-{
-	StatComponent->LevelUpStat(EEldenStatType::Endurance);
-	GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Red, TEXT("지구력 증가!"));
-}
-
-void AEldenCharacter::DebugLevelUpStrength()
-{
-	StatComponent->LevelUpStat(EEldenStatType::Strength);
-	GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Red, TEXT("공격력 증가!"));
-}
-#endif
 
 /*=============================================================================
  * 포션 로직 구현부

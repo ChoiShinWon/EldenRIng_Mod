@@ -41,12 +41,10 @@ class ELDENRING_MOD_API AEldenCharacter : public ACharacter
 {
 	GENERATED_BODY()
 
-	
-
 protected:
 	virtual void BeginPlay() override;
 
-
+	virtual bool CanJumpInternal_Implementation() const override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "State")
 	ECharacterState CharacterState = ECharacterState::Idle;
@@ -145,13 +143,6 @@ protected:
 	FName    MeshDefaultProfile;
 
 	void HandleDeath();
-
-	/*=============================================================================
-	 * 스태미너 비용 설정 (Stamina Cost)
-	 *=============================================================================*/
-	
-	UPROPERTY(EditAnywhere, Category = "Stamina")
-	float AttackStaminaCost = 15.0f;
 	
 
 	/*=============================================================================
@@ -221,12 +212,6 @@ public:
 	// 외부에서 무적 상태를 켜고 끌 수 있는 함수
 	void SetInvincible(bool bState);
 
-
-#if WITH_EDITOR
-	void DebugLevelUpVigor();
-	void DebugLevelUpEndurance();
-	void DebugLevelUpStrength();
-#endif
 
 	void SetDrinkingVisuals(bool bDrinking);
 

@@ -11,15 +11,6 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRunesChangeDelegate, int32, NewRu
 
 struct FEldenSavedStats;
 
-UENUM(BlueprintType)
-enum class EEldenStatType : uint8
-{
-	Vigor       UMETA(DisplayName = "생명력"),
-	Mind        UMETA(DisplayName = "정신력"),
-	Endurance   UMETA(DisplayName = "지구력"),
-	Strength    UMETA(DisplayName = "근력")
-};
-
 UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
 class ELDENRING_MOD_API UEldenStatComponent : public UActorComponent
 {
@@ -33,6 +24,9 @@ protected:
 	
 	virtual void BeginPlay() override;
 
+	// 레벨당 비용 증가폭을 담는 int32 변수
+	UPROPERTY(EditDefaultsOnly, Category = "Stats")
+	int32 RunesPerLevel = 100;
 public:
 	/*=============================================================================
 	 * 기초 스탯 & 재화 시스템
@@ -56,14 +50,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stats")
 	int32 CurrentRunes = 0;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stats")
-	int32 RequiredRunes = 500;
 
 	UPROPERTY(BlueprintAssignable, Category = "Events")
 	FOnRunesChangeDelegate OnRunesChanged;
 
-	UFUNCTION(BlueprintCallable, Category = "Stats")
-	bool LevelUpStat(EEldenStatType StatToLevelUp);
+
+	// 지금 상태에서 PointCount만큼 올리는 총 룬
+	int32 GetLevelUpCost(int32 PointCount) const;
+
+	// 레벨업 확정. 못 올리면 아무것도 안 바꾸고 false
+	bool ApplyLevelUp(int32 NewVigor, int32 NewMind, int32 NewEndurance, int32 NewStrength);
 
 	UFUNCTION(BlueprintCallable, Category = "Stats")
 	void RecalculateDerivedStats();

@@ -57,6 +57,9 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Skill")
 	float SkillManaCost = 20.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Attack")
+	float AttackStaminaCost = 15.0f;
 	
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weapon|Stats")
@@ -116,5 +119,6 @@ public:
 	FORCEINLINE FVector GetSkillTraceBoxExtent() const { return SkillTraceBoxExtent; }
 	FORCEINLINE float GetSkillTraceLength() const { return SkillTraceLength; }
 	FORCEINLINE float GetSkillManaCost() const { return SkillManaCost; }
+	FORCEINLINE float GetAttackStaminaCost() const { return AttackStaminaCost; }
 	FORCEINLINE class UEldenItemDefinition* GetItemDefinition() const { return ItemDefinition; }
 };
