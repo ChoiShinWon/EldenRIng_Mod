@@ -13,6 +13,9 @@ class UEldenItemDefinition;
 // 상위 (인벤토리/장비 위젯)에 알리는 델리게이트
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnItemClickedDelegate, UEldenItemDefinition*, ItemDef, int32, SlotIndex);
 
+// 호버 델리게이트
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnItemHoveredDelegate, UEldenItemDefinition*, ItemDef);
+
 // 그리드 한 칸에 들어가는 재사용 가능한 작은 위젯
 // 인벤토리 탭/장비 탭이 둘 다 이 위젯을 N개 찍어내서 그리드에 채워 넣음
 UCLASS()
@@ -36,7 +39,7 @@ protected:
 	class UTextBlock* ItemNameText;
 
 	UPROPERTY(meta = (BindWidget))
-	class UButton* ItemClickButton;
+	class UButton* SlotButton;
 
 	// 지금 이 슬롯이 표시하고 있는 아이템 데이터 (비어있는 슬롯이면 null)
 	UPROPERTY()
@@ -46,6 +49,10 @@ protected:
 	// UFUNCTION()을 붙여아 AddDynmaic에 바인딩 가능
 	UFUNCTION()
 	void OnSlotClicked();
+
+	// 버튼의 OnHovered와 연결될 핸들러
+	UFUNCTION()
+	void OnSlotHovered();
 
 	// 이 슬롯이 그리드에서 몇 번째 칸인지 (클릭 시 상위에 알려주기 위함)
 	int32 SlotIndex = -1;
@@ -57,5 +64,8 @@ public:
 
 	// 상위 위젯이 구독해서 이 슬롯이 클릭됐다는 이벤트를 받는 델리게이트
 	UPROPERTY()
-	FOnItemClickedDelegate OnSelectedItemClicked;
+	FOnItemClickedDelegate OnItemClicked;
+
+	UPROPERTY()
+	FOnItemHoveredDelegate OnItemHovered;
 };
