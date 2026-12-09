@@ -11,6 +11,7 @@ class UEldenInventoryComponent;
 class UEldenItemDefinition;
 class UEldenStatComponent;
 class UEldenEquipmentComponent;
+class UEldenItemInfoWidget;
 
 UCLASS()
 class ELDENRING_MOD_API UEldenMenuWidget : public UUserWidget
@@ -25,6 +26,9 @@ protected:
 
 	UPROPERTY(meta = (BindWidget), BlueprintReadOnly)
 	class UEldenEquipmentTabWidget* EquipmentTab;
+
+	UPROPERTY(meta = (BindWidget), BlueprintReadOnly)
+	class UEldenItemInfoWidget* ItemInfoPanel;
 
 	UPROPERTY(VisibleAnywhere)
 	class UEldenInventoryComponent* CachedInventoryComponent;
@@ -41,6 +45,9 @@ protected:
 
 	UFUNCTION()
 	void OnInventoryItemClicked(UEldenItemDefinition* ClickedItem, int32 SlotIndex);
+
+	UFUNCTION()
+	void OnInventoryItemHovered(UEldenItemDefinition* HoveredItem);
 
 	UPROPERTY(EditDefaultsOnly, Category = "Popup")
 	TSubclassOf<class UEldenItemActionPopupWidget> ItemActionPopupClass;

@@ -35,8 +35,14 @@ public:
 	void RefreshInventory(UEldenInventoryComponent* Inventory);
 
 	UPROPERTY()
-	FOnItemClickedDelegate OnSelectedItemClicked;
+	FOnItemClickedDelegate OnItemClicked;
+
+	UPROPERTY()
+	FOnItemHoveredDelegate OnItemHovered;
 
 	UFUNCTION()
 	void OnInventorySlotClicked(UEldenItemDefinition* ClickedItem, int32 SlotIndex);
+
+	UFUNCTION()
+	void OnInventorySlotHovered(UEldenItemDefinition* HoveredItem);
 };

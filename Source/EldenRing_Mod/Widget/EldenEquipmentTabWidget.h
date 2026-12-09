@@ -56,7 +56,7 @@ public:
 	void RefreshEquipment(UEldenInventoryComponent* Inventory, class UEldenEquipmentComponent* Equipment);
 
 	UPROPERTY()
-	FOnItemClickedDelegate OnSelectedItemClicked;
+	FOnItemClickedDelegate OnItemClicked;
 
 	UFUNCTION()
 	void OnEquipmentSlotClicked(UEldenItemDefinition* ClickedItem, int32 SlotIndex);
