@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "EldenRing_Mod/Item/EldenItemDefinition.h"
 #include "EldenItemInfoWidget.generated.h"
 
 class UTextBlock;
@@ -28,5 +29,11 @@ protected:
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> ItemName;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> ItemCategoryText;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Item")
+	TMap<EItemCategory, FText> CategoryDisplayNames;
 
 };

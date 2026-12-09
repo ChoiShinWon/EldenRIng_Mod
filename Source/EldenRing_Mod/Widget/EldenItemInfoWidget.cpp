@@ -11,6 +11,7 @@ void UEldenItemInfoWidget::ShowItem(const UEldenItemDefinition* Def)
 	ItemImage->SetBrushFromTexture(Def->Icon);
 	ItemName->SetText(Def->DisplayName);
 	ItemDescription->SetText(Def->ItemDescription);
+	ItemCategoryText->SetText(CategoryDisplayNames.FindRef(Def->Category));
 
 	SetVisibility(ESlateVisibility::HitTestInvisible);
 }
