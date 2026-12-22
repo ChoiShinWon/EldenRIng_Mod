@@ -74,10 +74,10 @@ void AEldenWeapon::DisableWeaponCollision()
 
 bool AEldenWeapon::GetLeftHandIKTransform(FTransform& Transform) const
 {
-	static const FName LeftHandSocket = TEXT("LeftHandSocket");
-	if (!WeaponMesh || !WeaponMesh->DoesSocketExist(LeftHandSocket)) return false;
+	static const FName LeftHandGrip = TEXT("LeftHandGrip");
+	if (!WeaponMesh || !WeaponMesh->DoesSocketExist(LeftHandGrip)) return false;
 
-	Transform = WeaponMesh->GetSocketTransform(LeftHandSocket, RTS_World);
+	Transform = WeaponMesh->GetSocketTransform(LeftHandGrip, RTS_World);
 
 	return true;
 }
