@@ -57,6 +57,10 @@ void UEldenAnimInstance::NativeUpdateAnimation(float DeltaTime)
 				UAnimSequence* CurrentIdle = Weapon->GetIdleOverlayAnim();
 				if (CurrentIdle)
 				{
+					if (WeaponIdleOverlayAnim != CurrentIdle)
+					{
+						RequestSlotGroupInertialization(FName("DefaultGroup"), 0.2);
+					}
 					WeaponIdleOverlayAnim = CurrentIdle;
 				}
 			}
