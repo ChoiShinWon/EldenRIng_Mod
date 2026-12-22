@@ -71,3 +71,13 @@ void AEldenWeapon::DisableWeaponCollision()
 		WeaponHitbox->DisableHitbox();
 	}
 }
+
+bool AEldenWeapon::GetLeftHandIKTransform(FTransform& Transform) const
+{
+	static const FName LeftHandSocket = TEXT("LeftHandSocket");
+	if (!WeaponMesh || !WeaponMesh->DoesSocketExist(LeftHandSocket)) return false;
+
+	Transform = WeaponMesh->GetSocketTransform(LeftHandSocket, RTS_World);
+
+	return true;
+}

@@ -4,6 +4,7 @@
 #include "EldenRing_Mod/Character/EldenCharacter.h"
 #include "EldenRing_Mod/Component/EldenEquipmentComponent.h"
 #include "EldenRing_Mod/Weapon/EldenWeapon.h"
+#include "Animation/AnimSequence.h"
 #include "KismetAnimationLibrary.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
@@ -30,12 +31,31 @@ void UEldenAnimInstance::NativeUpdateAnimation(float DeltaTime)
 		const ECharacterState State = EldenCharacter->GetState();
 		UEldenEquipmentComponent* Equipment = EldenCharacter->EquipmentComponent;
 		CurrentWeaponStance = EWeaponStance::OneHanded;
+		LeftHandIKAlpha = 0.f;
 		if (Equipment)
 		{
 			AEldenWeapon* Weapon = Equipment->GetEquippedWeapon();
 			if (Weapon)
 			{
 				CurrentWeaponStance = Weapon->GetWeaponStance();
+				FTransform LeftSocketWorld;
+				if (Weapon->GetLeftHandIKTransform(LeftSocketWorld))
+				{
+					static const FName HandRBoneName = TEXT("hand_r");
+					USkeletalMeshComponent* SkelMeshComp = GetSkelMeshComponent();
+					if (SkelMeshComp)
+					{
+						FTransform HandRWorld = SkelMeshComp->GetSocketTransform(HandRBoneName, RTS_World);
+						FTransform LeftSocketInHandR = LeftSocketWorld.GetRelativeTransform(HandRWorld);
+						LeftHandIKOffset = LeftSocketInHandR.GetLocation();
+						LeftHandIKAlpha = 1.f;
+					}
+				}
+				UAnimSequence* CurrentIdle = Weapon->GetIdleOverlayAnim();
+				if (CurrentIdle)
+				{
+					WeaponIdleOverlayAnim = CurrentIdle;
+				}
 			}
 		}
 

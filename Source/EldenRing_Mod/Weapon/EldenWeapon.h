@@ -10,6 +10,7 @@
 class UEldenHitboxComponent;
 class USceneComponent;
 class UEldenItemDefinition;
+class UAnimSequence;
 
 UENUM(BlueprintType)
 enum class EWeaponStance : uint8
@@ -100,6 +101,12 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon")
 	EWeaponStance WeaponStance = EWeaponStance::OneHanded;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Weapon")
+	TObjectPtr<UAnimSequence> IdleOverlayAnim = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Weapon")
+	FName AttachSocketName = TEXT("RightHandSocket");
+
 	// 칼날에 씌울 충돌체
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weapon")
 	class UEldenHitboxComponent* WeaponHitbox;
@@ -110,6 +117,8 @@ public:
 	FORCEINLINE const FString& GetSkillName() const { return SkillName; }
 	FORCEINLINE const TArray<UAnimMontage*>& GetComboMontages() const { return ComboMontages; }
 	FORCEINLINE EWeaponStance GetWeaponStance() const { return WeaponStance; }
+	FORCEINLINE FName GetAttachSocketName() const { return AttachSocketName; }
+	FORCEINLINE class UAnimSequence* GetIdleOverlayAnim() const { return IdleOverlayAnim; }
 	FORCEINLINE class UAnimMontage* GetSkillMontage() const { return SkillMontage; }
 	FORCEINLINE float GetSkillDamage() const { return SkillDamage; }
 	FORCEINLINE float GetSkillPoiseDamage() const { return SkillPoiseDamage; }
@@ -121,4 +130,6 @@ public:
 	FORCEINLINE float GetSkillManaCost() const { return SkillManaCost; }
 	FORCEINLINE float GetAttackStaminaCost() const { return AttackStaminaCost; }
 	FORCEINLINE class UEldenItemDefinition* GetItemDefinition() const { return ItemDefinition; }
+
+	bool GetLeftHandIKTransform(FTransform& OutTransform) const;
 };
