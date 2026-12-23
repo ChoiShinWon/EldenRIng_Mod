@@ -12,7 +12,6 @@
 #include "Components/BoxComponent.h"
 #include "AIController.h"
 #include "AITypes.h"
-#include "BehaviorTree/BlackboardComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "EldenRing_Mod/Subsystem/EldenTargetSubsystem.h"
 #include <Kismet/GameplayStatics.h>
@@ -247,12 +246,7 @@ void AEldenEnemy::ResetToSpawn(const FTransform& SpawnTransform)
 		EnemyController->StopMovement();
 		EnemyController->ClearFocus(EAIFocusPriority::Gameplay);
 		EnemyController->ClearFocus(EAIFocusPriority::Default);
-
-		// BB 키 초기화
-		if (UBlackboardComponent* BB = EnemyController->GetBlackboardComponent())
-		{
-			BB->SetValueAsBool(AEnemyAIController::BBKey_Stunned, false);
-		}
+		EnemyController->SetIncapacitated(false);
 	}
 
 	// 공격/스턴으로 켜진 히트박스 끄기
@@ -440,10 +434,7 @@ void AEldenEnemy::ApplyStun()
 		EnemyController->StopMovement();
 		EnemyController->ClearFocus(EAIFocusPriority::Gameplay);
 		EnemyController->ClearFocus(EAIFocusPriority::Default);
-		if (UBlackboardComponent* BB = EnemyController->GetBlackboardComponent())
-		{
-			BB->SetValueAsBool(AEnemyAIController::BBKey_Stunned, true);
-		}
+		EnemyController->SetIncapacitated(true);
 	}
 	GetWorldTimerManager().SetTimer(StunTimerHandle, this, &AEldenEnemy::EndStun, Duration, false);
 }
@@ -458,10 +449,7 @@ void AEldenEnemy::EndStun()
 
 	if (EnemyController)
 	{
-		if (UBlackboardComponent* BB = EnemyController->GetBlackboardComponent())
-		{
-			BB->SetValueAsBool(AEnemyAIController::BBKey_Stunned, false);
-		}
+		EnemyController->SetIncapacitated(false);
 	}
 }
 
