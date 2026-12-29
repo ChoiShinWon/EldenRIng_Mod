@@ -363,6 +363,7 @@ void UEldenCombatComponent::PerformSkillStrike()
 		if (AEldenEnemy* Enemy = Cast<AEldenEnemy>(HitActor))
 		{
 			Enemy->TakePoiseDamage(Weapon->GetSkillPoiseDamage());
+			Enemy->ApplyKnockback(PlayerCharacter->GetActorForwardVector(), Weapon->GetSkillKnockbackDistance(), Weapon->GetSkillKnockbackDuration());
 		}
 	}
 	// Start~End 구간에 파티클을 N개(SkillVFXSpawnCount) 나눠 스폰해서

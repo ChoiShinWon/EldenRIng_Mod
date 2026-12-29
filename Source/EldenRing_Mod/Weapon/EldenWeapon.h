@@ -82,6 +82,12 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Skill")
 	float SkillPoiseDamage = 20.0f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Skill", meta = (ClampMin = "0"))
+	float SkillKnockbackDistance = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Skill", meta = (ClampMin = "0.05"))
+	float SkillKnockbackDuration = 0.3f;
+
 	// 스킬 이펙트
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Skill")
 	class UParticleSystem* SkillVFX;
@@ -126,6 +132,8 @@ public:
 	FORCEINLINE int32 GetSkillVFXSpawnCount() const { return SkillVFXSpawnCount; }
 	FORCEINLINE float GetSkillTraceForwardOffset() const { return SkillTraceForwardOffset; }
 	FORCEINLINE FVector GetSkillTraceBoxExtent() const { return SkillTraceBoxExtent; }
+	FORCEINLINE float GetSkillKnockbackDistance() const { return SkillKnockbackDistance; }
+	FORCEINLINE float GetSkillKnockbackDuration() const { return SkillKnockbackDuration; }
 	FORCEINLINE float GetSkillTraceLength() const { return SkillTraceLength; }
 	FORCEINLINE float GetSkillManaCost() const { return SkillManaCost; }
 	FORCEINLINE float GetAttackStaminaCost() const { return AttackStaminaCost; }

@@ -151,6 +151,7 @@ void AEldenEnemy::OnAttackPatternEnd()
 }
 
 
+
 void AEldenEnemy::OnPoiseBroken()
 {
 	ApplyStun();
@@ -437,6 +438,57 @@ void AEldenEnemy::ApplyStun()
 		EnemyController->SetIncapacitated(true);
 	}
 	GetWorldTimerManager().SetTimer(StunTimerHandle, this, &AEldenEnemy::EndStun, Duration, false);
+}
+
+void AEldenEnemy::ApplyKnockback(const FVector& Direction, float Distance, float Duration)
+{
+	// 넉백하면 안되는 경우
+	if (GetIsDead() || GetIsStunned() || Distance <= 0.f || Duration <= 0.f) return;
+
+	// 하던 행동 끊기
+	CombatComp->CancelPattern();
+	SetState(EEnemyState::Knockback);
+
+	// 피격 몽타주
+	UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
+	if (AnimInstance)
+	{
+		AnimInstance->StopAllMontages(0.1f);
+		if (HitReactMontage)
+		{
+			AnimInstance->Montage_Play(HitReactMontage);
+		}
+	}
+
+	// AI 멈추기
+	if (EnemyController)
+	{
+		EnemyController->StopMovement();
+		EnemyController->ClearFocus(EAIFocusPriority::Gameplay);
+		EnemyController->ClearFocus(EAIFocusPriority::Default);
+		EnemyController->SetIncapacitated(true);
+	}
+
+	// 밀기
+	FVector KnockbackVelocity = Direction.GetSafeNormal2D() * (Distance / Duration);
+	TSharedPtr<FRootMotionSource_ConstantForce> KnockbackSource = MakeShared<FRootMotionSource_ConstantForce>();
+	KnockbackSource->AccumulateMode = ERootMotionAccumulateMode::Override;
+	KnockbackSource->Force = KnockbackVelocity;
+	KnockbackSource->Duration = Duration;
+	KnockbackSource->FinishVelocityParams.Mode = ERootMotionFinishVelocityMode::SetVelocity;
+	KnockbackSource->FinishVelocityParams.SetVelocity = FVector::ZeroVector; //끝난 뒤 안 미끄러지게
+
+	GetCharacterMovement()->ApplyRootMotionSource(KnockbackSource);
+
+	// 끝나는 시점 예약
+	GetWorldTimerManager().SetTimer(KnockbackTimerHandle, this, &AEldenEnemy::EndKnockback, Duration, false);
+}
+
+void AEldenEnemy::EndKnockback()
+{
+	if (!GetIsKnockbacked()) return;
+	SetState(EEnemyState::Idle);
+	if (EnemyController) EnemyController->SetIncapacitated(false);
 }
 
 void AEldenEnemy::EndStun()
