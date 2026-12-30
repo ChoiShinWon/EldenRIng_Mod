@@ -4,6 +4,7 @@
 #include "EldenRing_Mod/Character/EldenCharacter.h"
 #include "EldenRing_Mod/Component/EldenEquipmentComponent.h"
 #include "EldenRing_Mod/Weapon/EldenWeapon.h"
+#include "Animation/AnimSequence.h"
 #include "KismetAnimationLibrary.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
@@ -30,12 +31,38 @@ void UEldenAnimInstance::NativeUpdateAnimation(float DeltaTime)
 		const ECharacterState State = EldenCharacter->GetState();
 		UEldenEquipmentComponent* Equipment = EldenCharacter->EquipmentComponent;
 		CurrentWeaponStance = EWeaponStance::OneHanded;
+		LeftHandIKAlpha = 0.f;
 		if (Equipment)
 		{
 			AEldenWeapon* Weapon = Equipment->GetEquippedWeapon();
 			if (Weapon)
 			{
 				CurrentWeaponStance = Weapon->GetWeaponStance();
+				FTransform LeftSocketWorld;
+
+				const bool bCanUseLeftHandIK = State == ECharacterState::Attacking || State == ECharacterState::Idle;
+
+				if (bCanUseLeftHandIK && Weapon->GetLeftHandIKTransform(LeftSocketWorld))
+				{
+					static const FName HandRBoneName = TEXT("hand_r");
+					USkeletalMeshComponent* SkelMeshComp = GetSkelMeshComponent();
+					if (SkelMeshComp)
+					{
+						FTransform HandRWorld = SkelMeshComp->GetSocketTransform(HandRBoneName, RTS_World);
+						FTransform LeftSocketInHandR = LeftSocketWorld.GetRelativeTransform(HandRWorld);
+						LeftHandIKOffset = LeftSocketInHandR.GetLocation();
+						LeftHandIKAlpha = 1.f;
+					}
+				}
+				UAnimSequence* CurrentIdle = Weapon->GetIdleOverlayAnim();
+				if (CurrentIdle)
+				{
+					if (WeaponIdleOverlayAnim != CurrentIdle)
+					{
+						RequestSlotGroupInertialization(FName("DefaultGroup"), 0.2f);
+					}
+					WeaponIdleOverlayAnim = CurrentIdle;
+				}
 			}
 		}
 
@@ -56,8 +83,8 @@ void UEldenAnimInstance::NativeUpdateAnimation(float DeltaTime)
 		bIsLockedOn = EldenCharacter->GetIsLockedOn();
 
 		// 이동 방향 구하기
-		FRotator BaseRoation = EldenCharacter->GetActorRotation();
-		Direction = UKismetAnimationLibrary::CalculateDirection(EldenCharacter->GetVelocity(), BaseRoation);
+		FRotator BaseRotation = EldenCharacter->GetActorRotation();
+		Direction = UKismetAnimationLibrary::CalculateDirection(EldenCharacter->GetVelocity(), BaseRotation);
 
 
 		bIsAttacking = State == ECharacterState::Attacking;
@@ -76,7 +103,7 @@ void UEldenAnimInstance::NativeUpdateAnimation(float DeltaTime)
 			const FVector Accel = Movement->GetCurrentAcceleration();
 			bHasInput = !Accel.IsNearlyZero();
 
-			InputDirection = UKismetAnimationLibrary::CalculateDirection(Accel, BaseRoation);
+			InputDirection = UKismetAnimationLibrary::CalculateDirection(Accel, BaseRotation);
 		}
 
 		// ----- 입력 유예 (키 교체 공백 메우기) -----
@@ -126,7 +153,7 @@ void UEldenAnimInstance::NativeUpdateAnimation(float DeltaTime)
 
 		// 상체 IDLE 오버레이를 언제 꺼야 하는지가 아니라 언제 켜도 되는지를 화이트리스트로 정의
 		// Attacking/Rolling/Damaged 등 풀바디 몽타주 상태를 하나씩 배제하는 대신
-		// Idle(대검일 때만)이거나, Blocking일 때만 허용 -> 새 상태가 추가돼도 기본값이 안전하게 유지됨
+		// Idle(두 손 무기일 때만)이거나, Blocking일 때만 허용 -> 새 상태가 추가돼도 기본값이 안전하게 유지됨
 		// 좌우 스트레이프 중에는 Strafe 클립이 상체까지 말도록 오버레이를 끈다.
 		bShouldShowWeaponIdleOverlay =
 			((State == ECharacterState::Idle && CurrentWeaponStance == EWeaponStance::TwoHanded) ||

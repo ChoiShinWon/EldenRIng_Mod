@@ -21,8 +21,10 @@ public:
 
 	void SetAlerted(bool bAlerted);
 
+	void SetIncapacitated(bool bIncapacitated);
+
 	static const FName BBKey_Target;
 	static const FName BBKey_Aggroed;
-	static const FName BBKey_Stunned;
+	static const FName BBKey_Incapacitated;
 	static const FName BBKey_InMidRange;
 };

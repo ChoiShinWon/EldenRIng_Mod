@@ -2,6 +2,7 @@
 #include "EldenRing_Mod/Component/EldenInventoryComponent.h"
 #include "EldenRing_Mod/Component/EldenStatComponent.h"
 #include "EldenRing_Mod/Character/EldenCharacter.h"
+#include "EldenRing_Mod/Weapon/EldenWeapon.h"
 #include "EldenRing_Mod/Item/EldenItemDefinition.h"
 #include "EldenRing_Mod/Item/EldenTalismanDefinition.h"
 #include "EldenRing_Mod/Save/EldenSaveGame.h"
@@ -465,7 +466,7 @@ bool UEldenEquipmentComponent::SpawnWeaponActor(UEldenItemDefinition* Item)
 	if (!NewWeapon) return false;
 
 	FAttachmentTransformRules AttachmentRules(EAttachmentRule::SnapToTarget, true);
-	NewWeapon->AttachToComponent(PlayerCharacter->GetMesh(), AttachmentRules, FName("RightHandSocket"));
+	NewWeapon->AttachToComponent(PlayerCharacter->GetMesh(), AttachmentRules, NewWeapon->GetAttachSocketName());
 
 	// 새로 장착해도 자동으로 활상화 하진 않음, 로테이션에 추가해놓고 Visible은 꺼둠
 	NewWeapon->SetActorHiddenInGame(true);

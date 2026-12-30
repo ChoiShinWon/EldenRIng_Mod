@@ -22,7 +22,8 @@ enum class EEnemyState : uint8
 	Roaring UMETA(DisplayName = "Roaring"),
 	Attacking UMETA(DisplayName = "Attacking"),
 	Stunned UMETA(DisplayName = "Stunned"),
-	Dead UMETA(DisplayName = "Dead")
+	Dead UMETA(DisplayName = "Dead"),
+	Knockback UMETA(DisplayName = "Knockback")
 };
 
 USTRUCT(BlueprintType)
@@ -112,6 +113,8 @@ protected:
 
 	FTimerHandle StunTimerHandle;
 
+	FTimerHandle KnockbackTimerHandle;
+
 	// 현재 타겟으로 삼고 있는 플레이어 폰
 	UPROPERTY()
 	class APawn* CombatTarget;
@@ -185,7 +188,9 @@ public:
 	FORCEINLINE bool GetIsStunned() const { return GetState() == EEnemyState::Stunned; }
 	FORCEINLINE bool GetIsAttacking() const { return GetState() == EEnemyState::Attacking; }
 	FORCEINLINE bool GetIsRoaring() const { return GetState() == EEnemyState::Roaring; }
+	FORCEINLINE bool GetIsKnockbacked() const { return GetState() == EEnemyState::Knockback; }
 	FORCEINLINE FVector GetHomeLocation() const { return HomeLocation; }
+	
 
 	// 어그로 종료 함수
 	void ResetAggro();
@@ -206,6 +211,8 @@ public:
 	// 패링 성공 시 외부(플레이어)에서 호출할 함수
 	void ApplyStun();
 
+	void ApplyKnockback(const FVector& Direction, float Distance, float Duration);
+
 	void TakePoiseDamage(float Amount);
 
 	void EndStun();
@@ -225,4 +232,6 @@ private:
 
 	UFUNCTION()
 	void OnAttackPatternEnd();
+
+	void EndKnockback();
 };

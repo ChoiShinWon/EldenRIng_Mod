@@ -8,6 +8,7 @@
 #include "EldenAnimInstance.generated.h"
 
 class AEldenCharacter;
+class UAnimSequence;
 enum class EWeaponStance : uint8;
 /**
  * 
@@ -73,7 +74,14 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Character Status")
 	EWeaponStance CurrentWeaponStance = EWeaponStance::OneHanded;
 
+	UPROPERTY(BlueprintReadOnly, Category = "Character Status")
+	TObjectPtr<UAnimSequence> WeaponIdleOverlayAnim = nullptr;
 
+	UPROPERTY(BlueprintReadOnly, Category = "Character Status")
+	FVector LeftHandIKOffset = FVector::ZeroVector;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Character Status")
+	float LeftHandIKAlpha = 0.f;
 private:
 
 	// 이 애님 인스턴스를 소유하고 있는 캐릭터 포인터 (캐스팅 비용 절약용)

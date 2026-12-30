@@ -12,7 +12,6 @@
 #include "Components/BoxComponent.h"
 #include "AIController.h"
 #include "AITypes.h"
-#include "BehaviorTree/BlackboardComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "EldenRing_Mod/Subsystem/EldenTargetSubsystem.h"
 #include <Kismet/GameplayStatics.h>
@@ -152,6 +151,7 @@ void AEldenEnemy::OnAttackPatternEnd()
 }
 
 
+
 void AEldenEnemy::OnPoiseBroken()
 {
 	ApplyStun();
@@ -247,12 +247,7 @@ void AEldenEnemy::ResetToSpawn(const FTransform& SpawnTransform)
 		EnemyController->StopMovement();
 		EnemyController->ClearFocus(EAIFocusPriority::Gameplay);
 		EnemyController->ClearFocus(EAIFocusPriority::Default);
-
-		// BB 키 초기화
-		if (UBlackboardComponent* BB = EnemyController->GetBlackboardComponent())
-		{
-			BB->SetValueAsBool(AEnemyAIController::BBKey_Stunned, false);
-		}
+		EnemyController->SetIncapacitated(false);
 	}
 
 	// 공격/스턴으로 켜진 히트박스 끄기
@@ -440,12 +435,60 @@ void AEldenEnemy::ApplyStun()
 		EnemyController->StopMovement();
 		EnemyController->ClearFocus(EAIFocusPriority::Gameplay);
 		EnemyController->ClearFocus(EAIFocusPriority::Default);
-		if (UBlackboardComponent* BB = EnemyController->GetBlackboardComponent())
-		{
-			BB->SetValueAsBool(AEnemyAIController::BBKey_Stunned, true);
-		}
+		EnemyController->SetIncapacitated(true);
 	}
 	GetWorldTimerManager().SetTimer(StunTimerHandle, this, &AEldenEnemy::EndStun, Duration, false);
+}
+
+void AEldenEnemy::ApplyKnockback(const FVector& Direction, float Distance, float Duration)
+{
+	// 넉백하면 안되는 경우
+	if (GetIsDead() || GetIsStunned() || Distance <= 0.f || Duration <= 0.f) return;
+
+	// 하던 행동 끊기
+	CombatComp->CancelPattern();
+	SetState(EEnemyState::Knockback);
+
+	// 피격 몽타주
+	UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
+	if (AnimInstance)
+	{
+		AnimInstance->StopAllMontages(0.1f);
+		if (HitReactMontage)
+		{
+			AnimInstance->Montage_Play(HitReactMontage);
+		}
+	}
+
+	// AI 멈추기
+	if (EnemyController)
+	{
+		EnemyController->StopMovement();
+		EnemyController->ClearFocus(EAIFocusPriority::Gameplay);
+		EnemyController->ClearFocus(EAIFocusPriority::Default);
+		EnemyController->SetIncapacitated(true);
+	}
+
+	// 밀기
+	FVector KnockbackVelocity = Direction.GetSafeNormal2D() * (Distance / Duration);
+	TSharedPtr<FRootMotionSource_ConstantForce> KnockbackSource = MakeShared<FRootMotionSource_ConstantForce>();
+	KnockbackSource->AccumulateMode = ERootMotionAccumulateMode::Override;
+	KnockbackSource->Force = KnockbackVelocity;
+	KnockbackSource->Duration = Duration;
+	KnockbackSource->FinishVelocityParams.Mode = ERootMotionFinishVelocityMode::SetVelocity;
+	KnockbackSource->FinishVelocityParams.SetVelocity = FVector::ZeroVector; //끝난 뒤 안 미끄러지게
+
+	GetCharacterMovement()->ApplyRootMotionSource(KnockbackSource);
+
+	// 끝나는 시점 예약
+	GetWorldTimerManager().SetTimer(KnockbackTimerHandle, this, &AEldenEnemy::EndKnockback, Duration, false);
+}
+
+void AEldenEnemy::EndKnockback()
+{
+	if (!GetIsKnockbacked()) return;
+	SetState(EEnemyState::Idle);
+	if (EnemyController) EnemyController->SetIncapacitated(false);
 }
 
 void AEldenEnemy::EndStun()
@@ -458,10 +501,7 @@ void AEldenEnemy::EndStun()
 
 	if (EnemyController)
 	{
-		if (UBlackboardComponent* BB = EnemyController->GetBlackboardComponent())
-		{
-			BB->SetValueAsBool(AEnemyAIController::BBKey_Stunned, false);
-		}
+		EnemyController->SetIncapacitated(false);
 	}
 }
 

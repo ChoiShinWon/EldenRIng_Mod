@@ -6,6 +6,8 @@
 #include "BehaviorTree/BehaviorTreeTypes.h"
 #include "BTTask_TurnToFace.generated.h"
 
+class UAnimMontage;
+
 struct FTurnToFaceMemory
 {
 	float StartYaw; // 시작 시점의 액터 Yaw
@@ -13,6 +15,8 @@ struct FTurnToFaceMemory
 	float ElapsedTime; // 시작 후 경과 시간
 	float Duration; // 회전에 걸릴 시간 = 몽타주 길이
 	UAnimMontage* PlayingMontage; // 이 적이 지금 재생 중인 턴 몽타주
+	float CurveStart;
+	float CurveEnd;
 };
 
 UCLASS()
@@ -41,5 +45,4 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Turn", meta = (ClampMin = "0.0", ClampMax = "180.0"))
 	float MinTurnAngle = 45.0f;
 
-	
 };

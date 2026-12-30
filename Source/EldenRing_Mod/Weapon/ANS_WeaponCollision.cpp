@@ -15,7 +15,6 @@ void UANS_WeaponCollision::NotifyBegin(USkeletalMeshComponent* MeshComp, UAnimSe
 	{
 		if(AEldenWeapon * Weapon = Character->EquipmentComponent->GetEquippedWeapon())
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[1] 노티파이 실행: 무기 콜리전 ON 요청"));
 			Weapon->EnableWeaponCollision();
 		}
 	else

@@ -4,7 +4,17 @@
 #include "BehaviorTree/BlackboardComponent.h"
 #include "GameFramework/Character.h"
 #include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimSequenceBase.h"
+#include "Components/SkeletalMeshComponent.h"
 
+static const FName TurnCurveName = "DistanceCurve";
+static float GetDistanceCurve(const UAnimMontage* Montage, float Time)
+{
+	UAnimSequenceBase* AnimSeq = Montage->GetFirstAnimReference();
+	if (!AnimSeq) return 0.f;
+	return AnimSeq->EvaluateCurveData(TurnCurveName, Time);
+}
 
 UBTTask_TurnToFace::UBTTask_TurnToFace()
 {
@@ -95,6 +105,8 @@ EBTNodeResult::Type UBTTask_TurnToFace::ExecuteTask(UBehaviorTreeComponent& Owne
 	Mem->ElapsedTime = 0.f;
 	Mem->Duration = Length;
 	Mem->PlayingMontage = Best->Montage;
+	Mem->CurveStart = GetDistanceCurve(Best->Montage, 0);
+	Mem->CurveEnd = GetDistanceCurve(Best->Montage, Length);
 	
 	AIC->StopMovement();
 
@@ -117,16 +129,18 @@ void UBTTask_TurnToFace::TickTask(UBehaviorTreeComponent& OwnerComp, uint8* Node
 		FinishLatentTask(OwnerComp, EBTNodeResult::Failed);
 		return;
 	}
-	Mem->ElapsedTime += DeltaSeconds;
+	Mem->ElapsedTime += FMath::Min(Pawn->GetWorld()->GetDeltaSeconds());
 
-	// Alpha = 경과시간 / 전체 시간 (회전이 몇 퍼센트 진행됐는지 0~1사이 숫자로 표현)
-	const float Alpha = FMath::Clamp(Mem->ElapsedTime / Mem->Duration, 0.f, 1.f);
+	const float CurveNow = GetDistanceCurve(Mem->PlayingMontage, Mem->ElapsedTime);
+
+	const float Alpha = FMath::IsNearlyEqual(Mem->CurveStart, Mem->CurveEnd) ?
+		FMath::Clamp(Mem->ElapsedTime / Mem->Duration, 0, 1) : FMath::Clamp((CurveNow - Mem->CurveStart) / (Mem->CurveEnd - Mem->CurveStart), 0, 1);
 
 	// 이번 프레임의 Yaw
 	const float NewYaw = Mem->StartYaw + Mem->DeltaYaw * Alpha;
 	Pawn->SetActorRotation(FRotator(0.f, NewYaw, 0.f));
 
-	if (Alpha >= 1.f)
+	if (Mem->ElapsedTime >= Mem->Duration)
 	{
 		FinishLatentTask(OwnerComp, EBTNodeResult::Succeeded);
 	}

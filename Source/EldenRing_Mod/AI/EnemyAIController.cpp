@@ -6,7 +6,7 @@
 
 const FName AEnemyAIController::BBKey_Target(TEXT("TargetActor"));
 const FName AEnemyAIController::BBKey_Aggroed(TEXT("bAggroed"));
-const FName AEnemyAIController::BBKey_Stunned(TEXT("bStunned"));
+const FName AEnemyAIController::BBKey_Incapacitated(TEXT("bIncapacitated"));
 const FName AEnemyAIController::BBKey_InMidRange(TEXT("bInMidRange"));
 
 
@@ -52,6 +52,14 @@ void AEnemyAIController::SetAlerted(bool bAlerted)
 	if (UBlackboardComponent* BBComp = GetBlackboardComponent())
 	{
 		BBComp->SetValueAsBool(BBKey_Aggroed, bAlerted);
+	}
+}
+
+void AEnemyAIController::SetIncapacitated(bool bIncapacitated)
+{
+	if (UBlackboardComponent* BBComp = GetBlackboardComponent())
+	{
+		BBComp->SetValueAsBool(BBKey_Incapacitated, bIncapacitated);
 	}
 }
 
