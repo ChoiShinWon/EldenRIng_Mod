@@ -10,6 +10,7 @@
 class UEldenHitboxComponent;
 class USceneComponent;
 class UEldenItemDefinition;
+class UAnimSequence;
 
 UENUM(BlueprintType)
 enum class EWeaponStance : uint8
@@ -57,6 +58,9 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Skill")
 	float SkillManaCost = 20.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Attack")
+	float AttackStaminaCost = 15.0f;
 	
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weapon|Stats")
@@ -78,6 +82,12 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Skill")
 	float SkillPoiseDamage = 20.0f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Skill", meta = (ClampMin = "0"))
+	float SkillKnockbackDistance = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Skill", meta = (ClampMin = "0.05"))
+	float SkillKnockbackDuration = 0.3f;
+
 	// 스킬 이펙트
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Skill")
 	class UParticleSystem* SkillVFX;
@@ -97,6 +107,12 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon")
 	EWeaponStance WeaponStance = EWeaponStance::OneHanded;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Weapon")
+	TObjectPtr<UAnimSequence> IdleOverlayAnim = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Weapon")
+	FName AttachSocketName = TEXT("RightHandSocket");
+
 	// 칼날에 씌울 충돌체
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weapon")
 	class UEldenHitboxComponent* WeaponHitbox;
@@ -107,6 +123,8 @@ public:
 	FORCEINLINE const FString& GetSkillName() const { return SkillName; }
 	FORCEINLINE const TArray<UAnimMontage*>& GetComboMontages() const { return ComboMontages; }
 	FORCEINLINE EWeaponStance GetWeaponStance() const { return WeaponStance; }
+	FORCEINLINE FName GetAttachSocketName() const { return AttachSocketName; }
+	FORCEINLINE class UAnimSequence* GetIdleOverlayAnim() const { return IdleOverlayAnim; }
 	FORCEINLINE class UAnimMontage* GetSkillMontage() const { return SkillMontage; }
 	FORCEINLINE float GetSkillDamage() const { return SkillDamage; }
 	FORCEINLINE float GetSkillPoiseDamage() const { return SkillPoiseDamage; }
@@ -114,7 +132,12 @@ public:
 	FORCEINLINE int32 GetSkillVFXSpawnCount() const { return SkillVFXSpawnCount; }
 	FORCEINLINE float GetSkillTraceForwardOffset() const { return SkillTraceForwardOffset; }
 	FORCEINLINE FVector GetSkillTraceBoxExtent() const { return SkillTraceBoxExtent; }
+	FORCEINLINE float GetSkillKnockbackDistance() const { return SkillKnockbackDistance; }
+	FORCEINLINE float GetSkillKnockbackDuration() const { return SkillKnockbackDuration; }
 	FORCEINLINE float GetSkillTraceLength() const { return SkillTraceLength; }
 	FORCEINLINE float GetSkillManaCost() const { return SkillManaCost; }
+	FORCEINLINE float GetAttackStaminaCost() const { return AttackStaminaCost; }
 	FORCEINLINE class UEldenItemDefinition* GetItemDefinition() const { return ItemDefinition; }
+
+	bool GetLeftHandIKTransform(FTransform& OutTransform) const;
 };

@@ -74,7 +74,7 @@ void UEldenHitboxComponent::OnHitboxOverlap(UPrimitiveComponent* OverlapComponen
 
 	//  2. 즉시 데미지 전달 
 	FEldenDamageEvent DamageEvent;
-	OtherActor->TakeDamage(DamageAmount, DamageEvent, GetOwner()->GetInstigatorController(), GetOwner());
+	OtherActor->TakeDamage(DamageAmount * CurrentDamageMultiplier, DamageEvent, GetOwner()->GetInstigatorController(), GetOwner());
 
 	if (AEldenEnemy* HitEnemy = Cast<AEldenEnemy>(OtherActor))
 	{
@@ -111,8 +111,9 @@ void UEldenHitboxComponent::PlayImpactEffects(UParticleSystem* VFX, USoundBase* 
 	}
 }
 
-void UEldenHitboxComponent::EnableHitbox()
+void UEldenHitboxComponent::EnableHitbox(float DamageMultiplier)
 {
+	CurrentDamageMultiplier = DamageMultiplier;
 	HitActors.Empty();
 	SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 

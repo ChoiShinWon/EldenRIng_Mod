@@ -4,6 +4,7 @@
 #include "EldenRing_Mod/Component/EldenStatComponent.h"
 #include "EldenRing_Mod/Widget/EldenInventoryTabWidget.h"
 #include "EldenRing_Mod/Widget/EldenEquipmentTabWidget.h"
+#include "EldenRing_Mod/Widget/EldenItemInfoWidget.h"
 #include "EldenRing_Mod/Item/EldenItemDefinition.h"
 #include "EldenRing_Mod/Item/EldenTalismanDefinition.h"
 #include "EldenRing_Mod/Weapon/EldenShield.h"
@@ -18,8 +19,9 @@ void UEldenMenuWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
-	EquipmentTab->OnSelectedItemClicked.AddDynamic(this, &UEldenMenuWidget::OnEquipmentSlotClicked);
-	InventoryTab->OnSelectedItemClicked.AddDynamic(this, &UEldenMenuWidget::OnInventoryItemClicked);
+	EquipmentTab->OnItemClicked.AddDynamic(this, &UEldenMenuWidget::OnEquipmentSlotClicked);
+	InventoryTab->OnItemClicked.AddDynamic(this, &UEldenMenuWidget::OnInventoryItemClicked);
+	InventoryTab->OnItemHovered.AddDynamic(this, &UEldenMenuWidget::OnInventoryItemHovered);
 
 	PopupCatcherButton->OnClicked.AddDynamic(this, &UEldenMenuWidget::CloseItemActionPopup);
 	
@@ -39,6 +41,11 @@ void UEldenMenuWidget::OnInventoryItemClicked(UEldenItemDefinition* ClickedItem,
 		return;
 	}
 	OpenItemActionPopup(ClickedItem, EItemActionType::Equip);
+}
+
+void UEldenMenuWidget::OnInventoryItemHovered(UEldenItemDefinition* HoveredItem)
+{
+	ItemInfoPanel->ShowItem(HoveredItem);
 }
 
 void UEldenMenuWidget::InitMenu(UEldenInventoryComponent* Inventory, UEldenStatComponent* Stat, UEldenEquipmentComponent* Equipment)
@@ -101,6 +108,11 @@ void UEldenMenuWidget::OnItemActionConfirmed(UEldenItemDefinition* Item, EItemAc
 	}
 	InventoryTab->RefreshInventory(CachedInventoryComponent);
 	EquipmentTab->RefreshEquipment(CachedInventoryComponent, CachedEquipmentComponent);
+
+	if (CachedInventoryComponent->GetItemCount(Item) == 0)
+	{
+		ItemInfoPanel->ClearItem();
+	}
 	CloseItemActionPopup();
 }
 

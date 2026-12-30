@@ -22,7 +22,8 @@ void UEldenInventoryTabWidget::RefreshInventory(UEldenInventoryComponent* Invent
 		UEldenItemSlotWidget* NewSlot = CreateWidget<UEldenItemSlotWidget>(this, ItemSlotWidgetClass);
 		if (NewSlot)
 		{
-			NewSlot->OnSelectedItemClicked.AddDynamic(this, &UEldenInventoryTabWidget::OnInventorySlotClicked);
+			NewSlot->OnItemClicked.AddDynamic(this, &UEldenInventoryTabWidget::OnInventorySlotClicked);
+			NewSlot->OnItemHovered.AddDynamic(this, &UEldenInventoryTabWidget::OnInventorySlotHovered);
 			NewSlot->SetItemData(CurrentItem, Inventory->GetItemCount(CurrentItem), Index);
 			int32 Row = Index / ColumnCount;
 			int32 Col = Index % ColumnCount;
@@ -33,5 +34,10 @@ void UEldenInventoryTabWidget::RefreshInventory(UEldenInventoryComponent* Invent
 
 void UEldenInventoryTabWidget::OnInventorySlotClicked(UEldenItemDefinition* ClickedItem, int32 SlotIndex)
 {
-	OnSelectedItemClicked.Broadcast(ClickedItem, SlotIndex);
+	OnItemClicked.Broadcast(ClickedItem, SlotIndex);
+}
+
+void UEldenInventoryTabWidget::OnInventorySlotHovered(UEldenItemDefinition* HoveredItem)
+{
+	OnItemHovered.Broadcast(HoveredItem);
 }

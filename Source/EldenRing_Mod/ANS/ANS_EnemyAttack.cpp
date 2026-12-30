@@ -1,4 +1,4 @@
-
+﻿
 
 #include "EldenRing_Mod/ANS/ANS_EnemyAttack.h"
 #include "EldenRing_Mod/Character/EldenEnemy.h"
@@ -15,16 +15,16 @@ void UANS_EnemyAttack::NotifyBegin(USkeletalMeshComponent* MeshComp, UAnimSequen
 			switch (AttackType)
 			{
 			case EEnemyAttackType::RightHand:
-				EnemyRef->EnableRightAttackCollision();
+				EnemyRef->EnableRightAttackCollision(DamageMultiplier);
 				break;
 
 			case EEnemyAttackType::LeftHand:
-				EnemyRef->EnableLeftAttackCollision();
+				EnemyRef->EnableLeftAttackCollision(DamageMultiplier);
 				break;
 
 			case EEnemyAttackType::BothHands:
-				EnemyRef->EnableLeftAttackCollision();
-				EnemyRef->EnableRightAttackCollision();
+				EnemyRef->EnableLeftAttackCollision(DamageMultiplier);
+				EnemyRef->EnableRightAttackCollision(DamageMultiplier);
 				break;
 			}
 				

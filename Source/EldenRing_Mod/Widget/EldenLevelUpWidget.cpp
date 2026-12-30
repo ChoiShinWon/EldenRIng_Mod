@@ -155,25 +155,7 @@ void UEldenLevelUpWidget::OnConfirmClicked()
 {
 	if (PlayerCharacter && PlayerStatComponent)
 	{
-		int32 LevelGained = (PendingVigor - PlayerStatComponent->Vigor) +
-			(PendingEndurance - PlayerStatComponent->Endurance) +
-			(PendingMind - PlayerStatComponent->Mind) +
-			(PendingStrength - PlayerStatComponent->Strength);
-
-		PlayerStatComponent->Level += LevelGained;
-
-		// 스탯 확정
-		PlayerStatComponent->Vigor = PendingVigor;
-		PlayerStatComponent->Mind = PendingMind;
-		PlayerStatComponent->Endurance = PendingEndurance;
-		PlayerStatComponent->Strength = PendingStrength;
-
-		PlayerStatComponent->CurrentRunes -= TotalPendingRuneCost; // 진짜 결제
-
-		PlayerStatComponent->OnRunesChanged.Broadcast(PlayerStatComponent->CurrentRunes);
-
-		PlayerStatComponent->RecalculateDerivedStats();
-
+		PlayerStatComponent->ApplyLevelUp(PendingVigor, PendingMind, PendingEndurance, PendingStrength);
 		if (AEldenPlayerController* PC = PlayerCharacter->GetEldenController())
 		{
 			PC->ExitUIMode();
@@ -208,33 +190,20 @@ void UEldenLevelUpWidget::OnCancelClicked()
 // Delta - Plus 면 +1, Minus면 -1. 증감 방향이랑 조건 분기를 결정
 void UEldenLevelUpWidget::TryChangeStat(int32& PendingStat, int32 BaseStat, UTextBlock* ValueText, int32 Delta)
 {
-	int32 Cost = 500;
-	bool bChanged = false;
 
 	if (!PlayerStatComponent) return;
 
-	if (Delta > 0)
-	{
-		if (PlayerStatComponent->CurrentRunes >= TotalPendingRuneCost + Cost)
-		{
-			PendingStat += Delta; // Delta가 +1이라 자동으로 증가
-			TotalPendingRuneCost += Delta * Cost; // Delta가 +1이라 증가
-			bChanged = true;
-		}
+	const int32 Points = (PendingVigor - PlayerStatComponent->Vigor) + (PendingMind - PlayerStatComponent->Mind) + (PendingEndurance - PlayerStatComponent->Endurance)
+		+ (PendingStrength - PlayerStatComponent->Strength);
+	if (Delta > 0 && PlayerStatComponent->GetLevelUpCost(Points + 1) > PlayerStatComponent->CurrentRunes) return;
 
-	}
+	if (Delta < 0 && PendingStat <= BaseStat) return;
 
-	if (Delta < 0)
-	{
-		if (PendingStat > BaseStat)
-		{
-			PendingStat += Delta; // Delta가 -1이라 자동으로 감소
-			TotalPendingRuneCost += Delta * Cost; // Delta가 -1이라 자동으로 -500
-			bChanged = true;
-		}
-	}
+	PendingStat += Delta;
 
-	if (bChanged && ValueText)
+	TotalPendingRuneCost = PlayerStatComponent->GetLevelUpCost(Points + Delta);
+
+	if (ValueText)
 	{
 		ValueText->SetText(FText::AsNumber(PendingStat));
 

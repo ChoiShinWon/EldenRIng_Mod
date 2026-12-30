@@ -1,4 +1,4 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 #pragma once
 
@@ -23,6 +23,10 @@ class ELDENRING_MOD_API UANS_EnemyAttack : public UAnimNotifyState
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
 	EEnemyAttackType AttackType;
+
+	// 이 타격에만 적용하는 배율, 1이면 히트박스 DamageAmount 그대로
+	UPROPERTY(EditAnywhere, Category = "Combat", meta = (ClampMin = "0"))
+	float DamageMultiplier = 1.f;
 
 	virtual void NotifyBegin(USkeletalMeshComponent* MeshComp, UAnimSequenceBase* Animation,
 		float TotalDuration, const FAnimNotifyEventReference& EventReference) override;

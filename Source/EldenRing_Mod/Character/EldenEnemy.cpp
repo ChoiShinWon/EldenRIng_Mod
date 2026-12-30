@@ -12,22 +12,15 @@
 #include "Components/BoxComponent.h"
 #include "AIController.h"
 #include "AITypes.h"
-#include "BehaviorTree/BlackboardComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "EldenRing_Mod/Subsystem/EldenTargetSubsystem.h"
 #include <Kismet/GameplayStatics.h>
 
 
 AEldenEnemy::AEldenEnemy()
 {
 	PrimaryActorTick.bCanEverTick = false;
-
-	// 타겟 마크 위젯 컴포넌트 생성 및 설정
-	TargetMarkWidget = CreateDefaultSubobject<UWidgetComponent>(TEXT("TargetMarkWidget"));
-	TargetMarkWidget->SetupAttachment(GetMesh());
-	TargetMarkWidget->SetWidgetSpace(EWidgetSpace::Screen);
-	TargetMarkWidget->SetDrawAtDesiredSize(true);
-	TargetMarkWidget->SetVisibility(false);
-
+	APawn::AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 	// 시야 컴포넌트	생성 및 설정
 	PawnSensingComp = CreateDefaultSubobject<UPawnSensingComponent>(TEXT("PawnSensingComp"));
 	PawnSensingComp->SightRadius = 1500.0f; // 시야 반경 설정
@@ -42,14 +35,25 @@ AEldenEnemy::AEldenEnemy()
 
 	PoiseComp = CreateDefaultSubobject<UEldenPoiseComponent>(TEXT("PoiseComp"));
 
+	CombatComp = CreateDefaultSubobject<UEnemyCombatComponent>(TEXT("CombatComp"));
+
 	HPBarComp = CreateDefaultSubobject<UEldenEnemyHPBarComponent>(TEXT("HPBarComp"));
 	HPBarComp->SetupAttachment(GetMesh());
+
+	// 평시 기본 정책 지정 -> SetCombatAnimTick(false) 호출
+	SetCombatAnimTick(false);
 }
 
 
 void AEldenEnemy::BeginPlay()
 {
 	Super::BeginPlay();
+
+	if (GetWorld())
+	{
+		UEldenTargetSubsystem* TargetSub = GetWorld()->GetSubsystem<UEldenTargetSubsystem>();
+		if (TargetSub) TargetSub->RegisterTarget(this);
+	}
 
 	HomeLocation = GetActorLocation();
 	SetMoveSpeed(WanderSpeed);
@@ -68,8 +72,26 @@ void AEldenEnemy::BeginPlay()
 	{
 		PoiseComp->OnPoiseBroken.AddDynamic(this, &AEldenEnemy::OnPoiseBroken);
 	}
+
+	if (CombatComp)
+	{
+		CombatComp->OnPatternEnd.AddDynamic(this, &AEldenEnemy::OnAttackPatternEnd);
+	}
 	
 }
+
+void AEldenEnemy::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (GetWorld())
+	{
+
+		UEldenTargetSubsystem* TargetSub = GetWorld()->GetSubsystem<UEldenTargetSubsystem>();
+		if (IsValid(TargetSub)) TargetSub->UnregisterTarget(this);
+	}
+
+	Super::EndPlay(EndPlayReason);
+}
+
 
 
 void AEldenEnemy::PossessedBy(AController* NewController)
@@ -103,9 +125,12 @@ void AEldenEnemy::OnAggroMontageEnded(UAnimMontage* Montage, bool bInterrupted)
 	}
 }
 
-void AEldenEnemy::PlayAttackMontage()
+void AEldenEnemy::PlayAttackMontage(EEnemyAttackGroup Group)
 {
 	if (GetState() != EEnemyState::Idle) return;
+
+	if (!CombatComp) return;
+	if (!CombatComp->StartAttack(Group, CombatTarget)) return;
 
 	if (EnemyController)
 	{
@@ -114,48 +139,19 @@ void AEldenEnemy::PlayAttackMontage()
 		EnemyController->ClearFocus(EAIFocusPriority::Default);
 	}
 
-	UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
+	SetState(EEnemyState::Attacking);
+	GetCharacterMovement()->StopMovementImmediately();
 
-	// 공격 애니메이션이 유효하다면 재생하고, 몽타주가 끝났을 때 호출될 델리게이트 설정
-	if (AnimInstance && AttackMontage)
-	{
-		SetState(EEnemyState::Attacking);
-
-		// 공격 애니메이션이 재생되는 동안에는 이동을 못하게 설정
-		GetCharacterMovement()->SetMovementMode(EMovementMode::MOVE_None); // 공격 중에는 이동 불가능하게 설정
-
-		PlaySpecificMontage(AttackMontage);
-	}
 }
 
-void AEldenEnemy::PlaySpecificMontage(UAnimMontage* MontageToPlay)
+void AEldenEnemy::OnAttackPatternEnd()
 {
-	UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
-
-	if (AnimInstance && MontageToPlay)
-	{
-		AnimInstance->Montage_Play(MontageToPlay);
-		FOnMontageEnded EndDelegate;
-		EndDelegate.BindUObject(this, &AEldenEnemy::OnAttackMontageEnded);
-		AnimInstance->Montage_SetEndDelegate(EndDelegate, MontageToPlay);
-	}
-}
-
-void AEldenEnemy::OnAttackMontageEnded(UAnimMontage* Montage, bool bInterrupted)
-{
-	if (!GetIsAttacking()) return;
-
-	if (Montage == AttackMontage && !bInterrupted && SlamMontage != nullptr && FMath::FRand() < SlamAttackChance)
-	{
-		PlaySpecificMontage(SlamMontage);
-		return;
-	}
-
+	if (GetState() != EEnemyState::Attacking) return;
 	SetState(EEnemyState::Idle);
-
-	// 공격이 끝나면 다시 이동 가능하게 설정
-	GetCharacterMovement()->SetMovementMode(EMovementMode::MOVE_Walking); // 공격이 끝나면 다시 이동 가능하게 설정
 }
+
+
+
 void AEldenEnemy::OnPoiseBroken()
 {
 	ApplyStun();
@@ -205,10 +201,20 @@ float AEldenEnemy::TakeDamage(float DamageAmount, struct FDamageEvent const& Dam
 	return ActualDamage;
 }
 
+void AEldenEnemy::SetCombatAnimTick(bool bCombat)
+{
+	GetMesh()->VisibilityBasedAnimTickOption = bCombat ? EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones
+		: EVisibilityBasedAnimTickOption::OnlyTickMontagesWhenNotRendered;
+
+	GetMesh()->bEnableUpdateRateOptimizations = !bCombat;
+}
+
+
 // 플레이어가 은총 휴식하거나 죽고 부활했을때 어그로 초기화를 위해 실행되는 함수
 void AEldenEnemy::ResetAggro()
 {
 	bHasAggro = false;
+	SetCombatAnimTick(false);
 	CombatTarget = nullptr;
 
 	SetMoveSpeed(WanderSpeed);
@@ -228,6 +234,7 @@ void AEldenEnemy::ResetToSpawn(const FTransform& SpawnTransform)
 	if (GetIsDead()) return;
 	GetWorldTimerManager().ClearTimer(StunTimerHandle);
 
+	CombatComp->CancelPattern();
 	UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
 	if (AnimInstance)
 	{
@@ -240,12 +247,7 @@ void AEldenEnemy::ResetToSpawn(const FTransform& SpawnTransform)
 		EnemyController->StopMovement();
 		EnemyController->ClearFocus(EAIFocusPriority::Gameplay);
 		EnemyController->ClearFocus(EAIFocusPriority::Default);
-
-		// BB 키 초기화
-		if (UBlackboardComponent* BB = EnemyController->GetBlackboardComponent())
-		{
-			BB->SetValueAsBool(AEnemyAIController::BBKey_Stunned, false);
-		}
+		EnemyController->SetIncapacitated(false);
 	}
 
 	// 공격/스턴으로 켜진 히트박스 끄기
@@ -283,6 +285,7 @@ void AEldenEnemy::StartAggro(APawn* Target)
 
 	// 나를 본게 플레이어가 맞는지 체크
 	bHasAggro = true;
+	SetCombatAnimTick(true);
 
 	if (EnemyController)
 	{
@@ -328,6 +331,7 @@ void AEldenEnemy::Die()
 {
 	if (GetIsDead()) return; 
 	SetState(EEnemyState::Dead);
+	CombatComp->CancelPattern();
 	// HP바 숨기기
 	HPBarComp->HideImmediately();
 	// 스턴 타이머 초기화
@@ -407,6 +411,8 @@ void AEldenEnemy::ApplyStun()
 {
 	if (GetIsDead() || GetIsStunned()) return;
 
+	// 후속 패턴 예약 취소
+	CombatComp->CancelPattern();
 	SetState(EEnemyState::Stunned);
 	/*bIsParryable = false;*/
 	float Duration = StunDuration;
@@ -429,12 +435,60 @@ void AEldenEnemy::ApplyStun()
 		EnemyController->StopMovement();
 		EnemyController->ClearFocus(EAIFocusPriority::Gameplay);
 		EnemyController->ClearFocus(EAIFocusPriority::Default);
-		if (UBlackboardComponent* BB = EnemyController->GetBlackboardComponent())
-		{
-			BB->SetValueAsBool(AEnemyAIController::BBKey_Stunned, true);
-		}
+		EnemyController->SetIncapacitated(true);
 	}
 	GetWorldTimerManager().SetTimer(StunTimerHandle, this, &AEldenEnemy::EndStun, Duration, false);
+}
+
+void AEldenEnemy::ApplyKnockback(const FVector& Direction, float Distance, float Duration)
+{
+	// 넉백하면 안되는 경우
+	if (GetIsDead() || GetIsStunned() || Distance <= 0.f || Duration <= 0.f) return;
+
+	// 하던 행동 끊기
+	CombatComp->CancelPattern();
+	SetState(EEnemyState::Knockback);
+
+	// 피격 몽타주
+	UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
+	if (AnimInstance)
+	{
+		AnimInstance->StopAllMontages(0.1f);
+		if (HitReactMontage)
+		{
+			AnimInstance->Montage_Play(HitReactMontage);
+		}
+	}
+
+	// AI 멈추기
+	if (EnemyController)
+	{
+		EnemyController->StopMovement();
+		EnemyController->ClearFocus(EAIFocusPriority::Gameplay);
+		EnemyController->ClearFocus(EAIFocusPriority::Default);
+		EnemyController->SetIncapacitated(true);
+	}
+
+	// 밀기
+	FVector KnockbackVelocity = Direction.GetSafeNormal2D() * (Distance / Duration);
+	TSharedPtr<FRootMotionSource_ConstantForce> KnockbackSource = MakeShared<FRootMotionSource_ConstantForce>();
+	KnockbackSource->AccumulateMode = ERootMotionAccumulateMode::Override;
+	KnockbackSource->Force = KnockbackVelocity;
+	KnockbackSource->Duration = Duration;
+	KnockbackSource->FinishVelocityParams.Mode = ERootMotionFinishVelocityMode::SetVelocity;
+	KnockbackSource->FinishVelocityParams.SetVelocity = FVector::ZeroVector; //끝난 뒤 안 미끄러지게
+
+	GetCharacterMovement()->ApplyRootMotionSource(KnockbackSource);
+
+	// 끝나는 시점 예약
+	GetWorldTimerManager().SetTimer(KnockbackTimerHandle, this, &AEldenEnemy::EndKnockback, Duration, false);
+}
+
+void AEldenEnemy::EndKnockback()
+{
+	if (!GetIsKnockbacked()) return;
+	SetState(EEnemyState::Idle);
+	if (EnemyController) EnemyController->SetIncapacitated(false);
 }
 
 void AEldenEnemy::EndStun()
@@ -447,10 +501,7 @@ void AEldenEnemy::EndStun()
 
 	if (EnemyController)
 	{
-		if (UBlackboardComponent* BB = EnemyController->GetBlackboardComponent())
-		{
-			BB->SetValueAsBool(AEnemyAIController::BBKey_Stunned, false);
-		}
+		EnemyController->SetIncapacitated(false);
 	}
 }
 
@@ -469,16 +520,12 @@ bool AEldenEnemy::IsTargetable() const
 
 void AEldenEnemy::ShowTargetMark(bool bShow)
 {
-	if (TargetMarkWidget)
-	{
-		TargetMarkWidget->SetVisibility(bShow);
-	}
 	HPBarComp->SetLockedOn(bShow && !GetIsDead());
 }
 
-void AEldenEnemy::EnableRightAttackCollision()
+void AEldenEnemy::EnableRightAttackCollision(float DamageMultiplier)
 {
-	if (RightHandHitbox) RightHandHitbox->EnableHitbox();
+	if (RightHandHitbox) RightHandHitbox->EnableHitbox(DamageMultiplier);
 }
 
 void AEldenEnemy::DisableRightAttackCollision()
@@ -486,12 +533,13 @@ void AEldenEnemy::DisableRightAttackCollision()
 	if (RightHandHitbox) RightHandHitbox->DisableHitbox();
 }
 
-void AEldenEnemy::EnableLeftAttackCollision()
+void AEldenEnemy::EnableLeftAttackCollision(float DamageMultiplier)
 {
-	if (LeftHandHitbox) LeftHandHitbox->EnableHitbox();
+	if (LeftHandHitbox) LeftHandHitbox->EnableHitbox(DamageMultiplier);
 }
 
 void AEldenEnemy::DisableLeftAttackCollision()
 {
 	if (LeftHandHitbox) LeftHandHitbox->DisableHitbox();
 }
+

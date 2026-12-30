@@ -4,10 +4,10 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Perception/PawnSensingComponent.h"
+#include "EldenRing_Mod/Component/EnemyCombatComponent.h"
 #include "EldenRing_Mod/Interface/ITargetable.h"
 #include "EldenEnemy.generated.h"
 
-class UWidgetComponent;
 class UEldenHitboxComponent;
 class UEldenPoiseComponent;
 class UEldenEnemyHPBarWidget;
@@ -22,7 +22,8 @@ enum class EEnemyState : uint8
 	Roaring UMETA(DisplayName = "Roaring"),
 	Attacking UMETA(DisplayName = "Attacking"),
 	Stunned UMETA(DisplayName = "Stunned"),
-	Dead UMETA(DisplayName = "Dead")
+	Dead UMETA(DisplayName = "Dead"),
+	Knockback UMETA(DisplayName = "Knockback")
 };
 
 USTRUCT(BlueprintType)
@@ -50,6 +51,7 @@ public:
 protected:
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	FVector HomeLocation = FVector::ZeroVector;
 
@@ -63,6 +65,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 	UEldenPoiseComponent* PoiseComp;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+	UEnemyCombatComponent* CombatComp;
 
 	// 플레이어를 감지했는지 여부
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AI")
@@ -94,15 +99,6 @@ protected:
 	class UAnimMontage* DeathMontage;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
-	class UAnimMontage* AttackMontage;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
-	class UAnimMontage* SlamMontage;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
-	float SlamAttackChance = 0.3f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
 	class UAnimMontage* AggroMontage;
 
 	void StartAggro(APawn* Target);
@@ -116,6 +112,8 @@ protected:
 	float StunDuration = 1.5f;
 
 	FTimerHandle StunTimerHandle;
+
+	FTimerHandle KnockbackTimerHandle;
 
 	// 현재 타겟으로 삼고 있는 플레이어 폰
 	UPROPERTY()
@@ -133,10 +131,6 @@ protected:
 	EEnemyState EnemyState = EEnemyState::Idle;
 
 
-
-	// 타겟 마크 위젯 컴포넌트
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "UI")
-	UWidgetComponent* TargetMarkWidget;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "UI")
 	UEldenEnemyHPBarComponent* HPBarComp;
@@ -162,9 +156,6 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Events")
 	FOnEnemyDied OnEnemyDied;
-
-
-
 
 	// Enemy마다 할당할 Behavior Tree
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AI")
@@ -197,7 +188,9 @@ public:
 	FORCEINLINE bool GetIsStunned() const { return GetState() == EEnemyState::Stunned; }
 	FORCEINLINE bool GetIsAttacking() const { return GetState() == EEnemyState::Attacking; }
 	FORCEINLINE bool GetIsRoaring() const { return GetState() == EEnemyState::Roaring; }
+	FORCEINLINE bool GetIsKnockbacked() const { return GetState() == EEnemyState::Knockback; }
 	FORCEINLINE FVector GetHomeLocation() const { return HomeLocation; }
+	
 
 	// 어그로 종료 함수
 	void ResetAggro();
@@ -210,19 +203,15 @@ public:
 	void OnAggroMontageEnded(UAnimMontage* Montage, bool bInterrupted);
 
 	// 공격 애니메이션을 재생하는 함수
-	void PlayAttackMontage();
-
-	void PlaySpecificMontage(class UAnimMontage* MontageToPlay);
-
-	// 공격 애니메이션이 끝났을 때 호출되는 함수 (델리게이트	로 연결)
-	UFUNCTION()
-	void OnAttackMontageEnded(UAnimMontage* Montage, bool bInterrupted);
+	void PlayAttackMontage(EEnemyAttackGroup Group = EEnemyAttackGroup::Melee);
 
 	UFUNCTION()
 	void OnPoiseBroken();
 
 	// 패링 성공 시 외부(플레이어)에서 호출할 함수
 	void ApplyStun();
+
+	void ApplyKnockback(const FVector& Direction, float Distance, float Duration);
 
 	void TakePoiseDamage(float Amount);
 
@@ -231,8 +220,18 @@ public:
 	virtual bool IsTargetable() const override;
 	virtual void ShowTargetMark(bool bShow) override;
 
-	void EnableRightAttackCollision();
+	void EnableRightAttackCollision(float DamageMultiplier);
 	void DisableRightAttackCollision();
-	void EnableLeftAttackCollision();
+	void EnableLeftAttackCollision(float DamageMultiplier);
 	void DisableLeftAttackCollision();
+
+private:
+	// 전투/ 평시에 따라 메시 애니메이션 갱신 정책을 바꾸는 헬퍼
+	// 정책을 한 곳에서만 정하도록 헬퍼로 뺀다.
+	void SetCombatAnimTick(bool bCombat);
+
+	UFUNCTION()
+	void OnAttackPatternEnd();
+
+	void EndKnockback();
 };

@@ -43,6 +43,8 @@ protected:
 
 	void PlayImpactEffects(UParticleSystem* VFX, USoundBase* Sound, const FVector& Location) const;
 
+	// 이번 스윙에만 적용하는 배율
+	float CurrentDamageMultiplier = 1.f;
 public:
 	//  데미지 량을 외부에서 설정할 수 있게 열어둠. (주먹은 10, 보스 무기는 50 등)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
@@ -52,6 +54,6 @@ public:
 	float PoiseDamage = 10.f;
 
 	// 기존 Enemy에 있던 콜리전 On/Off 스위치
-	void EnableHitbox();
+	void EnableHitbox(float DamageMultiplier = 1.f);
 	void DisableHitbox();
 };

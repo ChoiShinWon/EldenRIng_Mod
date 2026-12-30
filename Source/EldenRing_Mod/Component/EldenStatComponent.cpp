@@ -2,6 +2,7 @@
 
 #include "EldenRing_Mod/Component/EldenStatComponent.h"
 #include "EldenRing_Mod/StatUtils.h"
+#include "EldenRing_Mod/Save/EldenSaveGame.h"
 #include "Engine/World.h" // 타이머 매니저(GetWorld())를 사용하기 위해 필수
 #include "TimerManager.h"
 
@@ -61,6 +62,31 @@ void UEldenStatComponent::SetEquipmentBonus(const TMap<EStatModifierTarget, FEld
 	RecalculateDerivedStats();
 }
 
+void UEldenStatComponent::CaptureTo(FEldenSavedStats& Out) const
+{
+	Out.Level = Level;
+	Out.Vigor = Vigor;
+	Out.Mind = Mind;
+	Out.Endurance = Endurance;
+	Out.Strength = Strength;
+	Out.CurrentRunes = CurrentRunes;
+}
+
+void UEldenStatComponent::ApplyFrom(const FEldenSavedStats& In)
+{
+	Level = In.Level;
+	Vigor = In.Vigor;
+	Mind = In.Mind;
+	Endurance = In.Endurance;
+	Strength = In.Strength;
+	CurrentRunes = In.CurrentRunes;
+
+	// Max 값 재계산
+	RecalculateDerivedStats();
+	FullRestore();
+	OnRunesChanged.Broadcast(CurrentRunes);
+}
+
 // 최종값 = 기준값 * (1 + 퍼센트) + 고정값
 // 고정값은 퍼센트의 영향을 받지 않는다.
 // 결과가 음수면 0으로 막는다. 퍼센트가 -100%보다 많이 깎여도 최대치가 음수가 되지 않게 하려는 것.
@@ -99,38 +125,36 @@ void UEldenStatComponent::ApplyDamage(float DamageAmount)
 	}
 }
 
-bool UEldenStatComponent::LevelUpStat(EEldenStatType StatToLevelUp)
+
+int32 UEldenStatComponent::GetLevelUpCost(int32 PointCount) const
 {
-	if (CurrentRunes < RequiredRunes)
+	int32 Total = 0;
+	for (int32 i = 0; i < PointCount; ++i)
 	{
-		return false;
+		const int32 PointLevel = Level + i;
+		Total += RunesPerLevel * PointLevel;
 	}
+	return Total;
+}
 
-	CurrentRunes -= RequiredRunes;
+bool UEldenStatComponent::ApplyLevelUp(int32 NewVigor, int32 NewMind, int32 NewEndurance, int32 NewStrength)
+{
+	const int32 Points = (NewVigor - Vigor) + (NewMind - Mind) + (NewEndurance - Endurance) + (NewStrength - Strength);
+	const int32 Cost = GetLevelUpCost(Points);
+
+	if (Points <= 0 || CurrentRunes < Cost) return false;
+
+	CurrentRunes -= Cost;
+
+	Vigor = NewVigor;
+	Mind = NewMind;
+	Endurance = NewEndurance;
+	Strength = NewStrength;
+
+	Level += Points;
+
 	OnRunesChanged.Broadcast(CurrentRunes);
-	Level += 1;
-	RequiredRunes += 500;
-
-	switch (StatToLevelUp)
-	{
-	case EEldenStatType::Vigor:
-		Vigor += 1;
-		break;
-
-	case EEldenStatType::Mind:
-		Mind += 1;
-		break;
-	case EEldenStatType::Endurance:
-		Endurance += 1;
-		break;
-
-	case EEldenStatType::Strength:
-		Strength += 1;
-		break;
-	}
-
 	RecalculateDerivedStats();
-
 	return true;
 }
 

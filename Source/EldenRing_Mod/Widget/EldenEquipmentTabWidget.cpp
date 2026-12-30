@@ -62,7 +62,7 @@ void UEldenEquipmentTabWidget::RefreshEquipment(UEldenInventoryComponent* Invent
 
 void UEldenEquipmentTabWidget::OnEquipmentSlotClicked(UEldenItemDefinition* ClickedItem, int32 SlotIndex)
 {
-	OnSelectedItemClicked.Broadcast(ClickedItem, SlotIndex);
+	OnItemClicked.Broadcast(ClickedItem, SlotIndex);
 }
 
 void UEldenEquipmentTabWidget::RefreshCategorySlots(UUniformGridPanel* Panel, int32 SlotCount, int32 ColumnCount, const TArray<TObjectPtr<UEldenItemDefinition>>* EquippedData, bool bShowCount)
@@ -83,7 +83,7 @@ void UEldenEquipmentTabWidget::RefreshCategorySlots(UUniformGridPanel* Panel, in
 
 	
 		NewSlot->SetItemData(CurrentItem, CurrentCount, Index, bShowCount);
-		NewSlot->OnSelectedItemClicked.AddDynamic(this,
+		NewSlot->OnItemClicked.AddDynamic(this,
 			&UEldenEquipmentTabWidget::OnEquipmentSlotClicked);
 
 		int32 Row = Index / ColumnCount;
