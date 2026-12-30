@@ -12,7 +12,6 @@
 #include "Components/CapsuleComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
-#include "DrawDebugHelpers.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/Engine.h"
 #include "EldenRing_Mod/EldenDamageEvent.h"
@@ -340,8 +339,16 @@ void UEldenCombatComponent::PerformSkillStrike()
 		Weapon->GetSkillTraceBoxExtent(),
 		PlayerCharacter->GetActorRotation(),
 		ObjectTypes, false, ActorsToIgnore,
-		EDrawDebugTrace::ForDuration,
+		EDrawDebugTrace::None,
 		OutHits, true);
+
+	float FinalDamage = Weapon->GetSkillDamage();
+
+	if (PlayerCharacter->StatComponent)
+	{
+		FinalDamage += PlayerCharacter->StatComponent->AttackPower;
+	}
+	
 
 	TSet<AActor*> HitActors;
 	for (FHitResult Hit : OutHits)
@@ -356,7 +363,7 @@ void UEldenCombatComponent::PerformSkillStrike()
 		}
 		if (HitActor == PlayerCharacter) continue;
 
-		UGameplayStatics::ApplyDamage(HitActor, Weapon->GetSkillDamage(),
+		UGameplayStatics::ApplyDamage(HitActor, FinalDamage,
 			PlayerCharacter->GetInstigatorController(), PlayerCharacter,
 			UDamageType::StaticClass());
 
